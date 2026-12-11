@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REV — SaaS Sidebar Navigation</title>
+  <meta name="description" content="Barra lateral SaaS refinada inspirada nas diretrizes de design da Apple e do Google." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- =====================================================================
+         SaaS Sidebar (Apple HIG Vibrancy × Google Material 3 Tonal Pill)
+         ===================================================================== -->
+    <aside id="saas-sidebar" class="sidebar" aria-label="Navegação principal">
+      <!-- Workspace Header -->
+      <div class="sidebar-header">
+        <button
+          id="workspace-switcher-btn"
+          class="workspace-trigger"
+          type="button"
+          aria-haspopup="true"
+          aria-expanded="false"
+          data-tooltip="REV Studio"
+        >
+          <span class="brand-mark" aria-hidden="true">R</span>
+          <span class="workspace-meta">
+            <span class="workspace-name-row">
+              <span id="active-workspace-label" class="workspace-name">REV Studio</span>
+              <svg class="chevron-mini" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4.5 6.25L8 9.75L11.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="workspace-plan">Workspace · sa-east-1</span>
+          </span>
+        </button>
+
+        <button
+          id="sidebar-collapse-btn"
+          class="collapse-btn"
+          type="button"
+          title="Recolher barra lateral (⌘B)"
+          aria-label="Recolher ou expandir barra lateral"
+        >
+          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <rect x="2.25" y="3" width="13.5" height="12" rx="2.5" stroke="currentColor" stroke-width="1.45"/>
+            <path d="M6.75 3V15" stroke="currentColor" stroke-width="1.45"/>
+          </svg>
+        </button>
+
+        <!-- Workspace Popover -->
+        <div id="workspace-popover" class="workspace-popover" role="menu" aria-label="Alternar workspace">
+          <div class="popover-caption">Workspaces</div>
+          <button class="popover-item" type="button" role="menuitem" data-workspace="REV Studio">
+            <span class="popover-mark">R</span>
+            <span>REV Studio</span>
+            <svg class="popover-check" width="15" height="15" viewBox="0 0 16 16" fill="none">
+              <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button class="popover-item" type="button" role="menuitem" data-workspace="REV Sandbox">
+            <span class="popover-mark">S</span>
+            <span>REV Sandbox</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Command / Quick Search -->
+      <div class="search-wrap">
+        <button
+          id="quick-search-btn"
+          class="search-trigger"
+          type="button"
+          data-tooltip="Buscar (⌘K)"
+        >
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.25" stroke="currentColor" stroke-width="1.55"/>
+            <path d="M12 12L15.25 15.25" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
+          </svg>
+          <span class="search-trigger-label">Buscar...</span>
+          <kbd class="kbd-pill">⌘K</kbd>
+        </button>
+      </div>
+
+      <!-- Primary & Secondary Navigation -->
+      <div class="sidebar-scroll">
+        <nav class="nav-section" aria-label="Menu principal">
+          <button
+            id="nav-overview"
+            class="nav-item is-active"
+            type="button"
+            data-nav="Visão Geral"
+            data-section="Workspace"
+            data-tooltip="Visão Geral"
+          >
+            <svg class="nav-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="10" y="2.5" width="5.5" height="5.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="2.5" y="10" width="5.5" height="5.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="10" y="10" width="5.5" height="5.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+            <span class="nav-label">Visão Geral</span>
+          </button>
+
+          <button
+            id="nav-inbox"
+            class="nav-item"
+            type="button"
+            data-nav="Caixa de Entrada"
+            data-section="Workspace"
+            data-tooltip="Caixa de Entrada"
+          >
+            <svg class="nav-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M2.75 5.25C2.75 4.14543 3.64543 3.25 4.75 3.25H13.25C14.3546 3.25 15.25 4.14543 15.25 5.25V12.75C15.25 13.8546 14.3546 14.75 13.25 14.75H4.75C3.64543 14.75 2.75 13.8546 2.75 12.75V5.25Z" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M2.75 10.5H6.25L7.25 12H10.75L11.75 10.5H15.25" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            <span class="nav-label">Caixa de Entrada</span>
+            <span class="nav-badge">4</span>
+          </button>
+
+          <!-- Collapsible Group: Projetos -->
+          <div id="group-projects" class="nav-group is-open">
+            <button
+              id="nav-projects-toggle"
+              class="nav-item"
+              type="button"
+              aria-expanded="true"
+              data-tooltip="Projetos"
+            >
+              <svg class="nav-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <path d="M2.75 5.5C2.75 4.39543 3.64543 3.5 4.75 3.5H7.15C7.68 3.5 8.18 3.71 8.56 4.09L9.41 4.94C9.79 5.31 10.29 5.5 10.82 5.5H13.25C14.3546 5.5 15.25 6.39543 15.25 7.5V12.5C15.25 13.6046 14.3546 14.5 13.25 14.5H4.75C3.64543 14.5 2.75 13.6046 2.75 12.5V5.5Z" stroke="currentColor" stroke-width="1.5"/>
+              </svg>
+              <span class="nav-label">Projetos</span>
+              <svg class="disclosure-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6 4.5L9.5 8L6 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div class="subnav">
+              <div class="subnav-inner">
+                <button id="subnav-core" class="subnav-item" type="button" data-nav="Arquitetura Core" data-section="Projetos">
+                  <span>Arquitetura Core</span>
+                </button>
+                <button id="subnav-design" class="subnav-item" type="button" data-nav="Design System" data-section="Projetos">
+                  <span>Design System</span>
+                </button>
+                <button id="subnav-api" class="subnav-item" type="button" data-nav="Integrações MCP" data-section="Projetos">
+                  <span>Integrações MCP</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            id="nav-customers"
+            class="nav-item"
+            type="button"
+            data-nav="Clientes"
+            data-section="Workspace"
+            data-tooltip="Clientes"
+          >
+            <svg class="nav-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <circle cx="9" cy="6.25" r="2.75" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M3.75 14.5C4.35 12.2 6.45 10.75 9 10.75C11.55 10.75 13.65 12.2 14.25 14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span class="nav-label">Clientes</span>
+          </button>
+
+          <button
+            id="nav-analytics"
+            class="nav-item"
+            type="button"
+            data-nav="Métricas"
+            data-section="Workspace"
+            data-tooltip="Métricas"
+          >
+            <svg class="nav-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M3.25 14.25H14.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M5.25 11.5V8.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M9 11.5V5.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M12.75 11.5V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span class="nav-label">Métricas</span>
+          </button>
+
+          <button
+            id="nav-automations"
+            class="nav-item"
+            type="button"
+            data-nav="Automações"
+            data-section="Workspace"
+            data-tooltip="Automações"
+          >
+            <svg class="nav-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M9.75 2.75L4.5 9.75H9L8.25 15.25L13.5 8.25H9L9.75 2.75Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            <span class="nav-label">Automações</span>
+          </button>
+        </nav>
+
+        <!-- Favorites / Pinned Views -->
+        <nav class="nav-section" aria-label="Favoritos">
+          <div class="section-header">
+            <span class="section-label">Favoritos</span>
+          </div>
+
+          <button
+            id="fav-roadmap"
+            class="nav-item"
+            type="button"
+            data-nav="Roadmap 2027"
+            data-section="Favoritos"
+            data-tooltip="Roadmap 2027"
+          >
+            <span class="status-dot dot-cobalt" aria-hidden="true"></span>
+            <span class="nav-label">Roadmap 2027</span>
+          </button>
+
+          <button
+            id="fav-supabase"
+            class="nav-item"
+            type="button"
+            data-nav="Supabase · sa-east-1"
+            data-section="Favoritos"
+            data-tooltip="Supabase · sa-east-1"
+          >
+            <span class="status-dot dot-emerald" aria-hidden="true"></span>
+            <span class="nav-label">Supabase · sa-east-1</span>
+          </button>
+
+          <button
+            id="fav-release"
+            class="nav-item"
+            type="button"
+            data-nav="Release v2.4"
+            data-section="Favoritos"
+            data-tooltip="Release v2.4"
+          >
+            <span class="status-dot dot-amber" aria-hidden="true"></span>
+            <span class="nav-label">Release v2.4</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Footer: Segmented Appearance Control + Settings + User -->
+      <div class="sidebar-footer">
+        <button
+          id="nav-settings"
+          class="nav-item"
+          type="button"
+          data-nav="Configurações"
+          data-section="Sistema"
+          data-tooltip="Configurações"
+        >
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="2.35" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M9 2.5V4.1M9 13.9V15.5M2.5 9H4.1M13.9 9H15.5M4.4 4.4L5.55 5.55M12.45 12.45L13.6 13.6M13.6 4.4L12.45 5.55M5.55 12.45L4.4 13.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span class="nav-label">Configurações</span>
+        </button>
+
+        <div class="theme-segmented" role="radiogroup" aria-label="Aparência">
+          <button id="theme-light" class="theme-option is-selected" type="button" role="radio" aria-checked="true" data-theme-choice="light" title="Modo Claro">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M8 1.75V3M8 13V14.25M1.75 8H3M13 8H14.25M3.58 3.58L4.46 4.46M11.54 11.54L12.42 12.42M12.42 3.58L11.54 4.46M4.46 11.54L3.58 12.42" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span class="theme-label">Claro</span>
+          </button>
+          <button id="theme-system" class="theme-option" type="button" role="radio" aria-checked="false" data-theme-choice="system" title="Automático">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="2" y="3" width="12" height="8.5" rx="1.6" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M5.5 13.5H10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span class="theme-label">Auto</span>
+          </button>
+          <button id="theme-dark" class="theme-option" type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Modo Escuro">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M13.25 9.85C12.4 10.25 11.45 10.45 10.45 10.45C6.9 10.45 4.05 7.6 4.05 4.05C4.05 3.3 4.18 2.58 4.42 1.92C2.68 2.86 1.5 4.7 1.5 6.82C1.5 9.9 4.0 12.4 7.08 12.4C9.78 12.4 12.03 10.48 12.55 7.93" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="theme-label">Escuro</span>
+          </button>
+        </div>
+
+        <button id="user-profile-btn" class="profile-card" type="button" data-tooltip="Vinicius · Admin">
+          <span class="avatar">
+            VO
+            <span class="presence-dot" aria-hidden="true"></span>
+          </span>
+          <span class="profile-info">
+            <span class="profile-name">Vinicius</span>
+            <span class="profile-email">issoevinicius-ops</span>
+          </span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- =====================================================================
+         Minimal Whisper-Quiet Adjacent Sheet (Sidebar Only Showcase)
+         ===================================================================== -->
+    <main class="canvas-sheet">
+      <header class="canvas-topbar">
+        <div class="breadcrumb">
+          <button id="mobile-menu-toggle" class="mobile-menu-btn" type="button" aria-label="Abrir menu">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path d="M3 5H15M3 9H15M3 13H15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <span id="breadcrumb-section">Workspace</span>
+          <span aria-hidden="true">/</span>
+          <span id="breadcrumb-current" class="breadcrumb-current">Visão Geral</span>
+        </div>
+
+        <div class="integration-pill" title="Vercel + Supabase conectados">
+          <span class="integration-dot" aria-hidden="true"></span>
+          <span>Vercel · Supabase sa-east-1</span>
+        </div>
+      </header>
+
+      <section class="canvas-empty" aria-live="polite">
+        <h1 id="canvas-heading" class="canvas-title">Visão Geral</h1>
+        <p class="canvas-subtitle">
+          Barra lateral SaaS ativa. Utilize os itens à esquerda, o atalho <strong>⌘B</strong> para recolher ou <strong>⌘K</strong> para busca rápida.
+        </p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Spotlight / Command Palette (⌘K) -->
+  <div id="cmd-backdrop" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Busca rápida">
+    <div class="cmd-dialog">
+      <div class="cmd-input-row">
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="5.25" stroke="currentColor" stroke-width="1.55"/>
+          <path d="M12 12L15.25 15.25" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
+        </svg>
+        <input id="cmd-input" class="cmd-input" type="text" placeholder="Ir para seção ou comando..." autocomplete="off" />
+        <kbd class="kbd-pill">ESC</kbd>
+      </div>
+      <div id="cmd-list" class="cmd-list"></div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
