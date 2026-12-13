@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>REV</title>
-  <meta name="description" content="REV — Barra lateral SaaS minimalista." />
+  <meta name="description" content="REV — Configurações e Gestão de Usuários." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&display=swap" rel="stylesheet" />
@@ -13,39 +13,45 @@
 <body>
   <div class="app-shell">
     <!-- =====================================================================
-         Minimal Icon-Only SaaS Rail (Fixed, No Collapse, Hover Labels)
+         Minimal Fixed Icon-Only SaaS Sidebar Rail
          ===================================================================== -->
     <aside id="saas-sidebar" class="sidebar" aria-label="Barra lateral">
       <!-- Top: Only the R Logo -->
       <div class="sidebar-top">
-        <div id="brand-logo" class="brand-mark" aria-label="REV">R</div>
+        <button id="brand-logo" class="brand-mark" type="button" aria-label="Início REV">R</button>
       </div>
 
-      <!-- Spacer / Future Icon-Only Modules Area -->
+      <!-- Spacer / Modules Area -->
       <nav class="rail-nav" aria-label="Módulos"></nav>
 
-      <!-- Bottom System & User Footer -->
+      <!-- Bottom: Settings Gear + User Name + Simple Theme Toggle -->
       <div class="sidebar-footer">
-        <!-- System / Settings Icon (Icon-only, label visible on mouse hover) -->
+        <!-- Settings Gear Icon (Click opens Settings -> Users submodule) -->
         <button
-          id="nav-system-settings"
-          class="rail-item is-active"
+          id="nav-settings-gear"
+          class="rail-item"
           type="button"
-          aria-label="Configurações · Vercel · Supabase"
+          aria-label="Configurações"
+          aria-expanded="false"
         >
-          <svg class="rail-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <circle cx="9" cy="9" r="2.35" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M9 2.5V4.1M9 13.9V15.5M2.5 9H4.1M13.9 9H15.5M4.4 4.4L5.55 5.55M12.45 12.45L13.6 13.6M13.6 4.4L12.45 5.55M5.55 12.45L4.4 13.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <svg class="rail-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path
+              d="M8.325 2.317a1 1 0 0 1 1.35-.436l.112.068.587.392a1 1 0 0 0 .974.072l.63-.315a1 1 0 0 1 1.385.565l.037.125.193.681a1 1 0 0 0 .705.69l.685.18a1 1 0 0 1 .704 1.298l-.048.122-.302.637a1 1 0 0 0 .09.972l.403.58a1 1 0 0 1-.278 1.425l-.109.072-.618.342a1 1 0 0 0-.49.845l-.02.707a1 1 0 0 1-1.087.962l-.13-.017-.698-.118a1 1 0 0 0-.897.35l-.447.548a1 1 0 0 1-1.445.107l-.097-.09-.485-.513a1 1 0 0 0-.946-.278l-.677.198a1 1 0 0 1-1.24-.754l-.028-.128-.127-.696a1 1 0 0 0-.626-.763l-.657-.264a1 1 0 0 1-.566-1.363l.06-.117.367-.603a1 1 0 0 0 .007-1.036l-.357-.61a1 1 0 0 1 .426-1.388l.116-.058.652-.277a1 1 0 0 0 .593-.788l.1-.7a1 1 0 0 1 1.158-.85l.129.026.689.164a1 1 0 0 0 .927-.285l.478-.521Z"
+              stroke="currentColor"
+              stroke-width="1.45"
+              stroke-linejoin="round"
+            />
+            <circle cx="10" cy="10" r="2.45" stroke="currentColor" stroke-width="1.45" />
           </svg>
-          <span class="rail-tooltip" role="tooltip">Sistema · Vercel &amp; Supabase</span>
+          <span class="rail-tooltip" role="tooltip">Configurações</span>
         </button>
 
         <div class="footer-divider" aria-hidden="true"></div>
 
-        <!-- User Name + Basic Light/Dark Toggle Below Name -->
+        <!-- User Block + Basic Toggle Below Name -->
         <div class="user-block">
           <div class="avatar" aria-hidden="true">
-            VO
+            VR
             <span class="presence-dot"></span>
           </div>
           <span id="user-display-name" class="user-name">Vinicius</span>
@@ -66,12 +72,14 @@
     </aside>
 
     <!-- =====================================================================
-         Clean Adjacent Sheet — System / Settings Header Line Only
+         Main Canvas Sheet
          ===================================================================== -->
     <main class="canvas-sheet">
       <header class="canvas-topbar">
-        <div class="system-line">
-          <span class="system-line-title">Sistema / Configurações</span>
+        <div class="topbar-breadcrumb">
+          <span id="topbar-module-label" class="topbar-title">Sistema</span>
+          <span id="topbar-sep" class="topbar-sep is-hidden" aria-hidden="true">/</span>
+          <span id="topbar-submodule-label" class="topbar-current is-hidden">Usuários</span>
         </div>
 
         <div class="integration-pill" title="Vercel + Supabase conectados">
@@ -80,8 +88,128 @@
         </div>
       </header>
 
-      <section class="canvas-body" aria-label="Área principal"></section>
+      <!-- Idle View (Before clicking Gear) -->
+      <section id="idle-view" class="idle-view" aria-label="Área inicial"></section>
+
+      <!-- Configurações Module -> Usuários Submodule -->
+      <section id="settings-module" class="settings-module is-hidden" aria-label="Módulo de Configurações">
+        <div class="settings-container">
+          <!-- Submodule Header & Pill Tab -->
+          <div class="settings-subnav" role="tablist" aria-label="Submódulos de Configurações">
+            <button
+              id="tab-users"
+              class="subnav-pill is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+            >
+              Usuários
+            </button>
+          </div>
+
+          <div class="submodule-header">
+            <div class="submodule-heading-group">
+              <h1 class="submodule-title">Usuários</h1>
+              <span id="users-count-badge" class="count-pill">0</span>
+            </div>
+
+            <button id="open-user-modal-btn" class="btn-primary" type="button">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span>Novo usuário</span>
+            </button>
+          </div>
+
+          <!-- Users List Card -->
+          <div class="users-card">
+            <div class="users-table-wrap">
+              <table class="users-table" aria-label="Lista de usuários cadastrados">
+                <thead>
+                  <tr>
+                    <th scope="col">Nome</th>
+                    <th scope="col">Sobrenome</th>
+                    <th scope="col">Email</th>
+                    <th scope="col" class="col-actions"><span class="sr-only">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody id="users-tbody">
+                  <tr>
+                    <td colspan="4" class="table-state-cell">Carregando usuários...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
+  </div>
+
+  <!-- =======================================================================
+       User Registration Modal — Strictly Nome, Sobrenome, Email
+       ======================================================================= -->
+  <div id="user-modal-backdrop" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="user-modal-title" class="modal-title">Novo usuário</h2>
+        <button id="close-user-modal-btn" class="icon-close-btn" type="button" aria-label="Fechar">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="user-form" class="modal-form" novalidate>
+        <input id="input-user-id" type="hidden" value="" />
+
+        <div class="field-group">
+          <label for="input-first-name" class="field-label">Nome</label>
+          <input
+            id="input-first-name"
+            name="first_name"
+            class="field-input"
+            type="text"
+            placeholder="Ex.: Vinicius"
+            autocomplete="given-name"
+            required
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="input-last-name" class="field-label">Sobrenome</label>
+          <input
+            id="input-last-name"
+            name="last_name"
+            class="field-input"
+            type="text"
+            placeholder="Ex.: Rodrigues"
+            autocomplete="family-name"
+            required
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="input-email" class="field-label">Email</label>
+          <input
+            id="input-email"
+            name="email"
+            class="field-input"
+            type="email"
+            placeholder="nome@empresa.com.br"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <p id="form-error-msg" class="form-error is-hidden" role="alert"></p>
+
+        <div class="modal-actions">
+          <button id="cancel-user-btn" class="btn-secondary" type="button">Cancelar</button>
+          <button id="save-user-btn" class="btn-primary" type="submit">Salvar</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script src="./app.js"></script>
