@@ -1,5 +1,5 @@
 /* ==========================================================================
-   REV — Apple HIG × Google Material 3 Minimal Rail & Settings Design System
+   REV — Apple HIG × Google Material 3 Light SaaS Rail & Settings Design System
    ========================================================================== */
 
 :root {
@@ -13,13 +13,14 @@
   --bg-input: #ffffff;
 
   /* Interactive States */
-  --state-hover: rgba(15, 23, 42, 0.05);
+  --state-hover: rgba(15, 23, 42, 0.055);
   --state-row-hover: rgba(15, 23, 42, 0.024);
   --state-press: rgba(15, 23, 42, 0.085);
   --tonal-active-bg: #e7effd;
+  --tonal-active-bg-hover: #dce8fc;
   --tonal-active-icon: #0b57d0;
 
-  /* Primary Action (Google Cobalt / Apple System Blue Precision) */
+  /* Primary Action */
   --accent-bg: #0b57d0;
   --accent-bg-hover: #0849b3;
   --accent-ink: #ffffff;
@@ -35,18 +36,10 @@
   --border-subtle: rgba(15, 23, 42, 0.055);
   --border-input: rgba(15, 23, 42, 0.14);
 
-  /* Brand, Presence & Tooltip */
-  --brand-mark-bg: #161920;
-  --brand-mark-ink: #ffffff;
-  --brand-mark-border: rgba(255, 255, 255, 0.16);
+  /* Status & Tooltip */
   --dot-emerald: #1e8e3e;
   --tooltip-bg: #181b20;
   --tooltip-ink: #f8f9fa;
-
-  /* Simple Toggle */
-  --toggle-track: #d2d6dc;
-  --toggle-track-active: #0b57d0;
-  --toggle-thumb: #ffffff;
 
   /* Elevation & Geometry */
   --shadow-canvas: 0 1px 2px rgba(15, 23, 42, 0.03), 0 0 0 1px rgba(15, 23, 42, 0.065);
@@ -60,52 +53,6 @@
   --radius-control: 9px;
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
-}
-
-[data-theme="dark"] {
-  --bg-shell: #0d0f12;
-  --bg-sidebar: rgba(15, 17, 21, 0.95);
-  --bg-canvas: #15181e;
-  --bg-surface-subtle: #1a1e26;
-  --bg-pill: rgba(255, 255, 255, 0.055);
-  --bg-modal: #1c2028;
-  --bg-input: #14171d;
-
-  --state-hover: rgba(255, 255, 255, 0.065);
-  --state-row-hover: rgba(255, 255, 255, 0.03);
-  --state-press: rgba(255, 255, 255, 0.1);
-  --tonal-active-bg: rgba(168, 199, 250, 0.14);
-  --tonal-active-icon: #a8c7fa;
-
-  --accent-bg: #8ab4f8;
-  --accent-bg-hover: #a8c7fa;
-  --accent-ink: #0d1522;
-  --focus-ring: rgba(138, 180, 248, 0.25);
-
-  --ink-primary: #eceef2;
-  --ink-secondary: #9aa0a6;
-  --ink-tertiary: #6e757d;
-  --ink-danger: #f28b82;
-  --bg-danger-subtle: rgba(242, 139, 130, 0.12);
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --border-subtle: rgba(255, 255, 255, 0.055);
-  --border-input: rgba(255, 255, 255, 0.14);
-
-  --brand-mark-bg: #232832;
-  --brand-mark-ink: #ffffff;
-  --brand-mark-border: rgba(255, 255, 255, 0.14);
-  --dot-emerald: #34a853;
-  --tooltip-bg: #eceef2;
-  --tooltip-ink: #111318;
-
-  --toggle-track: #343944;
-  --toggle-track-active: #8ab4f8;
-  --toggle-thumb: #ffffff;
-
-  --shadow-canvas: 0 2px 8px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.07);
-  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--border-hairline);
-  --shadow-tooltip: 0 8px 22px rgba(0, 0, 0, 0.45);
-  --shadow-modal: 0 24px 56px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 *,
@@ -126,7 +73,6 @@ body {
   background-color: var(--bg-shell);
   color: var(--ink-primary);
   overflow: hidden;
-  transition: background-color 200ms ease, color 200ms ease;
 }
 
 button,
@@ -155,7 +101,7 @@ button {
 }
 
 /* ==========================================================================
-   App Shell & Fixed Icon-Only Sidebar Rail
+   App Shell & Fixed 80px Icon-Only Sidebar Rail
    ========================================================================== */
 
 .app-shell {
@@ -172,7 +118,7 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 14px 10px;
+  padding: 16px 10px;
   background: var(--bg-sidebar);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -181,6 +127,7 @@ button {
   z-index: 40;
 }
 
+/* Top User Initials Medallion (Porcelain-Cobalt Apple/Google Avatar) */
 .sidebar-top {
   display: flex;
   align-items: center;
@@ -188,25 +135,39 @@ button {
   padding-bottom: 12px;
 }
 
-.brand-mark {
+.user-avatar-top {
+  position: relative;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
-  background: var(--brand-mark-bg);
-  color: var(--brand-mark-ink);
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffffff 0%, #ebf2fe 100%);
+  color: #174ea6;
+  border: 1px solid rgba(11, 87, 208, 0.16);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   display: grid;
   place-items: center;
-  font-size: 15px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: -0.03em;
-  box-shadow: inset 0 1px 0 var(--brand-mark-border), 0 1px 2.5px rgba(0, 0, 0, 0.14);
-  transition: transform 150ms var(--ease-spring);
+  letter-spacing: 0.025em;
+  line-height: 1;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms var(--ease-spring);
 }
 
-.brand-mark:active {
+.user-avatar-top:hover {
+  border-color: rgba(11, 87, 208, 0.28);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.user-avatar-top:active {
   transform: scale(0.95);
 }
 
+.user-avatar-top:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #f4f6f9, 0 0 0 4px rgba(11, 87, 208, 0.36);
+}
+
+/* Modules Rail */
 .rail-nav {
   flex: 1;
   width: 100%;
@@ -217,15 +178,22 @@ button {
   overflow: visible;
 }
 
+.sidebar-footer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .rail-item {
   position: relative;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-item);
   display: grid;
   place-items: center;
   color: var(--ink-secondary);
-  transition: background-color 150ms ease, color 150ms ease, transform 150ms var(--ease-spring);
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms var(--ease-spring);
 }
 
 .rail-item:hover {
@@ -235,19 +203,40 @@ button {
 
 .rail-item:active {
   background-color: var(--state-press);
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 
 .rail-item.is-active {
   background-color: var(--tonal-active-bg);
   color: var(--tonal-active-icon);
+  box-shadow: inset 0 0 0 1px rgba(11, 87, 208, 0.13), 0 1px 2px rgba(11, 87, 208, 0.05);
+}
+
+.rail-item.is-active:hover {
+  background-color: var(--tonal-active-bg-hover);
+  color: var(--accent-bg-hover);
+}
+
+.rail-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #f4f6f9, 0 0 0 4px rgba(11, 87, 208, 0.36);
 }
 
 .rail-icon {
   width: 20px;
   height: 20px;
+  transition: transform 250ms var(--ease-spring);
 }
 
+#nav-settings-gear:hover:not(.is-active) .rail-icon {
+  transform: rotate(30deg);
+}
+
+#nav-settings-gear.is-active .rail-icon {
+  transform: rotate(60deg);
+}
+
+/* Floating Right Tooltip on Hover */
 .rail-tooltip {
   position: absolute;
   left: calc(100% + 12px);
@@ -270,102 +259,12 @@ button {
 }
 
 .rail-item:hover .rail-tooltip,
-.rail-item:focus-visible .rail-tooltip {
+.rail-item:focus-visible .rail-tooltip,
+.user-avatar-top:hover .rail-tooltip,
+.user-avatar-top:focus-visible .rail-tooltip {
   opacity: 1;
   visibility: visible;
   transform: translate(0, -50%);
-}
-
-/* Footer: User & Basic Toggle */
-.sidebar-footer {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.footer-divider {
-  width: 40px;
-  height: 1px;
-  background: var(--border-hairline);
-}
-
-.user-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-}
-
-.avatar {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: linear-gradient(145deg, #1a73e8, #0b57d0);
-  color: #ffffff;
-  display: grid;
-  place-items: center;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.presence-dot {
-  position: absolute;
-  right: -0.5px;
-  bottom: -0.5px;
-  width: 8.5px;
-  height: 8.5px;
-  border-radius: 50%;
-  background: var(--dot-emerald);
-  border: 2px solid var(--bg-sidebar);
-}
-
-.user-name {
-  font-size: 11.5px;
-  font-weight: 550;
-  letter-spacing: -0.01em;
-  color: var(--ink-primary);
-  line-height: 1.2;
-  text-align: center;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.basic-toggle {
-  position: relative;
-  width: 34px;
-  height: 19px;
-  border-radius: 999px;
-  background-color: var(--toggle-track);
-  padding: 2px;
-  display: flex;
-  align-items: center;
-  margin-top: 2px;
-  transition: background-color 180ms ease;
-}
-
-.basic-toggle[aria-checked="true"] {
-  background-color: var(--toggle-track-active);
-}
-
-.basic-toggle-thumb {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background-color: var(--toggle-thumb);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transform: translateX(0);
-  transition: transform 180ms var(--ease-spring);
-}
-
-.basic-toggle[aria-checked="true"] .basic-toggle-thumb {
-  transform: translateX(15px);
 }
 
 /* ==========================================================================
@@ -381,7 +280,6 @@ button {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: background-color 200ms ease, box-shadow 200ms ease;
 }
 
 .canvas-topbar {
@@ -520,7 +418,6 @@ button {
   color: var(--ink-secondary);
 }
 
-/* Tactile Apple/Google Buttons */
 .btn-primary {
   height: 35px;
   padding: 0 14px;
@@ -569,7 +466,6 @@ button {
   background: var(--state-hover);
 }
 
-/* Users Table Card */
 .users-card {
   background: var(--bg-canvas);
   border-radius: var(--radius-card);

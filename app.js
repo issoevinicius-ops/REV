@@ -1,7 +1,7 @@
 (() => {
-  const html = document.documentElement;
-  const themeToggle = document.getElementById('theme-toggle');
-  const brandLogo = document.getElementById('brand-logo');
+  const userInitialsTopBtn = document.getElementById('user-initials-top');
+  const topInitialsText = document.getElementById('top-initials-text');
+  const topInitialsTooltip = document.getElementById('top-initials-tooltip');
   const settingsGearBtn = document.getElementById('nav-settings-gear');
 
   const topbarModuleLabel = document.getElementById('topbar-module-label');
@@ -31,18 +31,32 @@
   let usersCache = [];
   let hasLoadedUsers = false;
 
-  // 1. Simple Light / Dark Toggle Switch
-  function setDarkMode(isDark) {
-    html.setAttribute('data-theme', isDark ? 'dark' : 'light');
-    themeToggle.setAttribute('aria-checked', String(isDark));
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str ?? '';
+    return div.innerHTML;
   }
 
-  themeToggle.addEventListener('click', () => {
-    const isCurrentlyDark = html.getAttribute('data-theme') === 'dark';
-    setDarkMode(!isCurrentlyDark);
-  });
+  function getInitials(firstName, lastName) {
+    const f = (firstName || '').trim().charAt(0);
+    const l = (lastName || '').trim().charAt(0);
+    return (f + l).toUpperCase() || 'U';
+  }
 
-  // 2. Navigation: Gear opens Configurações -> Usuários
+  function syncTopUserInitials() {
+    const primaryUser = usersCache[0];
+    if (!primaryUser) return;
+
+    const initials = getInitials(primaryUser.first_name, primaryUser.last_name);
+    const fullName = `${primaryUser.first_name || ''} ${primaryUser.last_name || ''}`.trim();
+    topInitialsText.textContent = initials;
+    if (fullName) {
+      topInitialsTooltip.textContent = fullName;
+      userInitialsTopBtn.setAttribute('aria-label', fullName);
+    }
+  }
+
+  // 1. Navigation: Gear opens Configurações -> Usuários
   function openSettingsUsers() {
     settingsGearBtn.classList.add('is-active');
     settingsGearBtn.setAttribute('aria-expanded', 'true');
@@ -81,23 +95,12 @@
   }
 
   settingsGearBtn.addEventListener('click', openSettingsUsers);
-  brandLogo.addEventListener('click', returnToHome);
+  userInitialsTopBtn.addEventListener('click', returnToHome);
 
-  // 3. Render Users List
-  function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str ?? '';
-    return div.innerHTML;
-  }
-
-  function getInitials(firstName, lastName) {
-    const f = (firstName || '').trim().charAt(0);
-    const l = (lastName || '').trim().charAt(0);
-    return (f + l).toUpperCase() || 'U';
-  }
-
+  // 2. Render Users List
   function renderUsers() {
     usersCountBadge.textContent = String(usersCache.length);
+    syncTopUserInitials();
 
     if (usersCache.length === 0) {
       usersTbody.innerHTML = `
@@ -163,7 +166,7 @@
     }
   }
 
-  // 4. Modal Open / Close / Create / Edit / Delete
+  // 3. Modal Open / Close / Create / Edit / Delete
   function showFormError(msg) {
     if (!msg) {
       formErrorMsg.textContent = '';
@@ -287,7 +290,9 @@
     }
   });
 
-  // Restore #configuracoes/usuarios if hash is present on load
+  // Sync top initials dynamically from backend on load
+  fetchUsers();
+
   if (window.location.hash === '#configuracoes/usuarios') {
     openSettingsUsers();
   }

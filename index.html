@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="light">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -16,17 +16,24 @@
          Minimal Fixed Icon-Only SaaS Sidebar Rail
          ===================================================================== -->
     <aside id="saas-sidebar" class="sidebar" aria-label="Barra lateral">
-      <!-- Top: Only the R Logo -->
+      <!-- Top: User Initials (replaces brand logo) -->
       <div class="sidebar-top">
-        <button id="brand-logo" class="brand-mark" type="button" aria-label="Início REV">R</button>
+        <button
+          id="user-initials-top"
+          class="user-avatar-top"
+          type="button"
+          aria-label="Vinicius Rodrigues"
+        >
+          <span id="top-initials-text">VR</span>
+          <span id="top-initials-tooltip" class="rail-tooltip" role="tooltip">Vinicius Rodrigues</span>
+        </button>
       </div>
 
-      <!-- Spacer / Modules Area -->
+      <!-- Spacer / Future Icon-Only Modules Area -->
       <nav class="rail-nav" aria-label="Módulos"></nav>
 
-      <!-- Bottom: Settings Gear + User Name + Simple Theme Toggle -->
+      <!-- Bottom: Redesigned Precision Settings Gear Only -->
       <div class="sidebar-footer">
-        <!-- Settings Gear Icon (Click opens Settings -> Users submodule) -->
         <button
           id="nav-settings-gear"
           class="rail-item"
@@ -34,40 +41,21 @@
           aria-label="Configurações"
           aria-expanded="false"
         >
-          <svg class="rail-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path
-              d="M8.325 2.317a1 1 0 0 1 1.35-.436l.112.068.587.392a1 1 0 0 0 .974.072l.63-.315a1 1 0 0 1 1.385.565l.037.125.193.681a1 1 0 0 0 .705.69l.685.18a1 1 0 0 1 .704 1.298l-.048.122-.302.637a1 1 0 0 0 .09.972l.403.58a1 1 0 0 1-.278 1.425l-.109.072-.618.342a1 1 0 0 0-.49.845l-.02.707a1 1 0 0 1-1.087.962l-.13-.017-.698-.118a1 1 0 0 0-.897.35l-.447.548a1 1 0 0 1-1.445.107l-.097-.09-.485-.513a1 1 0 0 0-.946-.278l-.677.198a1 1 0 0 1-1.24-.754l-.028-.128-.127-.696a1 1 0 0 0-.626-.763l-.657-.264a1 1 0 0 1-.566-1.363l.06-.117.367-.603a1 1 0 0 0 .007-1.036l-.357-.61a1 1 0 0 1 .426-1.388l.116-.058.652-.277a1 1 0 0 0 .593-.788l.1-.7a1 1 0 0 1 1.158-.85l.129.026.689.164a1 1 0 0 0 .927-.285l.478-.521Z"
-              stroke="currentColor"
-              stroke-width="1.45"
-              stroke-linejoin="round"
-            />
-            <circle cx="10" cy="10" r="2.45" stroke="currentColor" stroke-width="1.45" />
+          <svg
+            class="rail-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
           </svg>
           <span class="rail-tooltip" role="tooltip">Configurações</span>
         </button>
-
-        <div class="footer-divider" aria-hidden="true"></div>
-
-        <!-- User Block + Basic Toggle Below Name -->
-        <div class="user-block">
-          <div class="avatar" aria-hidden="true">
-            VR
-            <span class="presence-dot"></span>
-          </div>
-          <span id="user-display-name" class="user-name">Vinicius</span>
-
-          <button
-            id="theme-toggle"
-            class="basic-toggle"
-            type="button"
-            role="switch"
-            aria-checked="false"
-            aria-label="Alternar modo escuro"
-            title="Alternar modo claro / escuro"
-          >
-            <span class="basic-toggle-thumb"></span>
-          </button>
-        </div>
       </div>
     </aside>
 
@@ -94,7 +82,6 @@
       <!-- Configurações Module -> Usuários Submodule -->
       <section id="settings-module" class="settings-module is-hidden" aria-label="Módulo de Configurações">
         <div class="settings-container">
-          <!-- Submodule Header & Pill Tab -->
           <div class="settings-subnav" role="tablist" aria-label="Submódulos de Configurações">
             <button
               id="tab-users"
