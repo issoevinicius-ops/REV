@@ -52,12 +52,12 @@ Todos os endpoints executam em **Node.js Web Fetch Handler** na região `gru1` (
 | [`api/auth/send-otp.js`](../api/auth/send-otp.js) | `POST` | Pública (Allowlist server-side) | Verifica `public.users` via `SUPABASE_SECRET_KEY`; só dispara OTP no GoTrue se o e-mail existir, retornando `200 { ok: true }` neutro. |
 | [`api/session.js`](../api/session.js) | `GET` | `Bearer <JWT>` | Valida sessão via `authenticateRequest()` e retorna `{ user }` (ou `{ user, users }` quando `?include=users`), com `Cache-Control: no-store`. |
 | [`api/users.js`](../api/users.js) | `GET/POST/PATCH/DELETE` | `Bearer <JWT>` | CRUD de `public.users` sob o JWT do usuário + RLS (`Cache-Control: no-store`). |
-| [`api/opportunities/lookup.js`](../api/opportunities/lookup.js) | `GET` | `Bearer <JWT>` | Consulta sob demanda na planilha via ponte Google Apps Script (`api/_lib/sheets.js`) por ID ou CNPJ + marca `already_imported` contra `public.opportunities`. |
+| [`api/opportunities/lookup.js`](../api/opportunities/lookup.js) | `GET` | `Bearer <JWT>` | Consulta sob demanda na planilha via Google Sheets API v4 (`api/_lib/sheets.js`) por ID ou CNPJ + marca `already_imported` contra `public.opportunities`. |
 | [`api/opportunities/index.js`](../api/opportunities/index.js) | `GET/POST/PATCH` | `Bearer <JWT>` | Lista oportunidades, cria 1× (re-consultando a planilha no servidor antes de gravar) e atualiza `notes` / `owner_user_id`. |
 
 ### Helpers Compartilhados
 - [`api/_lib/auth.js`](../api/_lib/auth.js): fast-fail local de JWT + `Promise.all` em GoTrue (`/auth/v1/user`) e PostgREST (`/rest/v1/users`) com checagem estrita de sessão e allowlist.
-- [`api/_lib/sheets.js`](../api/_lib/sheets.js): cliente server-side para a ponte Google Apps Script Web App (`SHEETS_LOOKUP_URL` + `SHEETS_LOOKUP_SECRET`), com `POST`, `redirect: 'follow'`, timeout de 12s e normalização de `empresa_id_digits` / `empresa_cnpj_digits`.
+- [`api/_lib/sheets.js`](../api/_lib/sheets.js): cliente nativo Node.js (`crypto` JWT RS256, zero dependências extras) para **Google Sheets API v4** via Service Account (`GOOGLE_SHEETS_SPREADSHEET_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON` ou `EMAIL`/`PRIVATE_KEY`), com cache de índice `A2:B` em memória (5 min) + `batchGet` apenas das linhas encontradas (`A{row}:L{row}`).
 
 ### Telemetria (Vercel Custom Metrics)
 Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../package.json)):
