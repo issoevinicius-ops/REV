@@ -756,21 +756,15 @@ button {
   min-height: 412px;
   background: var(--bg-canvas);
   border-radius: 22px;
-  padding: 46px 32px 32px;
+  padding: 62px 32px 32px;
   box-shadow:
     0 16px 40px -10px rgba(15, 23, 42, 0.08),
     0 2px 8px rgba(15, 23, 42, 0.03),
     0 0 0 1px var(--border-hairline);
   display: flex;
   flex-direction: column;
-  gap: 26px;
-  animation: modalPop 190ms var(--ease-spring);
-  transition: padding-top 220ms var(--ease-spring), gap 220ms var(--ease-spring);
-}
-
-.auth-card:has(#auth-subtitle.is-hidden) {
-  padding-top: 62px;
   gap: 32px;
+  animation: modalPop 190ms var(--ease-spring);
 }
 
 .auth-card-header {

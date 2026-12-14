@@ -2,7 +2,6 @@
   const authGate = document.getElementById('auth-gate');
   const authChecking = document.getElementById('auth-checking');
   const authCard = document.getElementById('auth-card');
-  const authSubtitle = document.getElementById('auth-subtitle');
   const authErrorBanner = document.getElementById('auth-error-banner');
   const authErrorText = document.getElementById('auth-error-text');
   const authEmailForm = document.getElementById('auth-email-form');
@@ -93,8 +92,6 @@
       authCard.classList.remove('is-hidden');
       appShell.classList.add('is-hidden');
 
-      authSubtitle.textContent = '';
-      authSubtitle.classList.add('is-hidden');
       authEmailForm.classList.remove('is-hidden');
       authOtpForm.classList.add('is-hidden');
       btnSendOtp.disabled = false;
@@ -116,8 +113,6 @@
       authCard.classList.remove('is-hidden');
       appShell.classList.add('is-hidden');
 
-      authSubtitle.textContent = `Se ${pendingOtpEmail} estiver cadastrado no Rev, enviaremos um código em instantes.`;
-      authSubtitle.classList.remove('is-hidden');
       authEmailForm.classList.add('is-hidden');
       authOtpForm.classList.remove('is-hidden');
       btnVerifyOtp.disabled = false;
