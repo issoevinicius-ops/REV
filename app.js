@@ -115,7 +115,7 @@
       authCard.classList.remove('is-hidden');
       appShell.classList.add('is-hidden');
 
-      authSubtitle.textContent = `Digite o código enviado para ${pendingOtpEmail}.`;
+      authSubtitle.textContent = `Se ${pendingOtpEmail} estiver cadastrado no REV, enviaremos um código em instantes.`;
       authEmailForm.classList.add('is-hidden');
       authOtpForm.classList.remove('is-hidden');
       btnVerifyOtp.disabled = false;
