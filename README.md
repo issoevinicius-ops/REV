@@ -24,7 +24,7 @@ Aplicação web SaaS construída com estética refinada inspirada nas diretrizes
   - Rodapé limpo contendo somente o ícone de **Configurações** (engrenagem geométrica `D6` de 6 dentes com micro-rotação mecânica de `30°`/`60°`), sem retração e sem alternador de tema.
 - **Módulo `Oportunidades` (`#oportunidades` — tela padrão pós-login):**
   - Grid responsivo de cartões (sem estágios/Kanban) traduzindo e humanizando os 12 campos da planilha corporativa (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
-  - Modal **Nova oportunidade** com consulta sob demanda na planilha por ID ou CNPJ via ponte Google Apps Script (`/api/opportunities/lookup`), trava única estritamente por `empresa_id` e suporte a múltiplos resultados por CNPJ.
+  - Modal **Nova oportunidade** com consulta sob demanda na planilha por ID ou CNPJ via **Google Sheets API v4 (Service Account)** (`/api/opportunities/lookup`), trava única estritamente por `empresa_id` e suporte a múltiplos resultados por CNPJ.
   - Slide-over Drawer lateral para editar **Responsável** e **Notas** e acionar contatos em 1 clique.
 - **Módulo `Configurações → Usuários`:**
   - Clicar na engrenagem abre a visão de **Usuários** conectada ao Supabase via `/api/users` (protegida por JWT + RLS).
@@ -49,7 +49,7 @@ REV/
 ├── api/
 │   ├── _lib/
 │   │   ├── auth.js                                    # Helper Zero-Trust (fast-fail JWT + GoTrue + PostgREST paralelo)
-│   │   └── sheets.js                                  # Cliente server-side para a ponte Google Apps Script
+│   │   └── sheets.js                                  # Cliente nativo Google Sheets API v4 (Service Account JWT + cache A2:B)
 │   ├── auth/
 │   │   └── send-otp.js                                # Disparo de OTP restrito à allowlist public.users
 │   ├── opportunities/
@@ -81,7 +81,7 @@ REV/
 
 Este repositório é **público**. **Nenhum segredo, token, chave de API, URL compartilhável com token ou e-mail pessoal/corporativo** deve ser versionado no Git.
 
-As credenciais de integração entre a Vercel e o Supabase ficam armazenadas exclusivamente como variáveis criptografadas no projeto `rev` da Vercel (veja o contrato de nomes em [`.env.example`](./.env.example)).
+As credenciais de integração da Vercel com o **Supabase** e a **Google Sheets API v4 (Service Account / GCP)** ficam armazenadas exclusivamente como variáveis criptografadas no projeto `rev` da Vercel (veja o contrato de nomes em [`.env.example`](./.env.example)).
 
 ---
 

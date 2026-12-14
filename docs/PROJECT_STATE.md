@@ -8,12 +8,12 @@
 
 ## 1. Resumo Executivo (Onde Estamos)
 
-A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design da barra lateral SaaS minimalista e o primeiro módulo funcional conectado ponta a ponta (**`Configurações → Usuários`**) estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
+A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth Gate (Email OTP + Allowlist), o módulo **`Oportunidades`** (conectado sob demanda ao Google Sheets via API v4 + Service Account) e o módulo **`Configurações → Usuários`** estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
 
 | Camada | Recurso | Região / Stack | Status |
 |---|---|---|---|
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
-| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (produção ativa com Google Sheets API v4) |
+| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_BZUZxLCVRBGKV5U5d3p67B7S96jR` · produção ativa com Google Sheets API v4) |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
 | **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 2 tabelas (`public.users`, `public.opportunities`) |
 | **Integração Env** | Variáveis Supabase + Google Sheets API v4 (`GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`) | `production`, `preview`, `development` | **Configuradas na Vercel (encrypted) e Validadas** |
@@ -51,10 +51,13 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
    - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos, topbar com **`Rev`** + e-mail/Sair, Security Headers em [`vercel.json`](../vercel.json) e SRI no SDK `@supabase/supabase-js`.
 9. **Otimização de Latência de Boot Zero-Trust (`37071fa`, 2026-12-14):**
    - Paralelizadas as chamadas GoTrue + PostgREST via `Promise.all` com fast-fail local de JWT em [`api/_lib/auth.js`](../api/_lib/auth.js), `?include=users` em [`api/session.js`](../api/session.js) e cache SWR de `/api/auth-config`.
-10. **Módulo `Oportunidades` + Modularização ES Modules (2026-12-14):**
+10. **Módulo `Oportunidades` + Modularização ES Modules (`5832239`, 2026-12-14):**
     - Aplicada migration `20261214194330_create_opportunities_table` criando `public.opportunities` com trava única estritamente por `empresa_id_digits` (`UNIQUE`), sem estágios/funil, sem carga da base de 188k linhas no Supabase, e RLS Zero-Trust reaproveitando `private.is_registered_user()` (`0` alertas em tabelas/RLS).
     - Criados [`api/_lib/sheets.js`](../api/_lib/sheets.js), [`api/opportunities/lookup.js`](../api/opportunities/lookup.js) (`GET /api/opportunities/lookup?q=...`) e [`api/opportunities/index.js`](../api/opportunities/index.js) (`GET`, `POST` com re-validação autoritativa no Sheets, `PATCH` de `notes`/`owner_user_id`) com telemetria `@vercel/functions`.
     - Modularizado `app.js` em ES Modules nativos (`js/main.js`, `js/core/*`, `js/modules/users/*`, `js/modules/opportunities/*`) + [`css/opportunities.css`](../css/opportunities.css), com entrada padrão pós-login em `#oportunidades`, grid de cartões humanizados (sem funil/Kanban), modal "Nova oportunidade" com suporte a múltiplos IDs por CNPJ e Slide-over Drawer de trabalho (contatos deduplicados, WhatsApp/copiar, canais/logística, responsável e notas).
+11. **Integração Google Sheets API v4 via Service Account / GCP (`42b3254`, 2026-12-14):**
+    - Substituída a ponte Apps Script por cliente nativo **Google Sheets API v4** (`crypto` JWT RS256 em [`api/_lib/sheets.js`](../api/_lib/sheets.js), zero dependências novas) com cache de índice `A2:B` em memória (5 min) + `batchGet` apenas das linhas encontradas (~4,2s cold / ~336ms warm em 188.294 linhas).
+    - Provisionada Service Account somente leitura no GCP, compartilhada na planilha corporativa e gravadas `GOOGLE_SHEETS_SPREADSHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` criptografadas na Vercel.
 
 ---
 
@@ -67,7 +70,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
   - Rail rodapé: engrenagem `D6` de **Configurações** (`#configuracoes/usuarios`).
 - **Módulo `Oportunidades` (`#oportunidades`):**
   - Grid responsivo de cartões (sem estágios/Kanban) com humanização dos 12 campos da planilha (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
-  - Modal **Nova oportunidade** (busca sob demanda por ID ou CNPJ na planilha via ponte Google Apps Script, trava 1× por `empresa_id`, suporte a múltiplos resultados por CNPJ).
+  - Modal **Nova oportunidade** (busca sob demanda por ID ou CNPJ nas `188.294` linhas da planilha via **Google Sheets API v4 + Service Account**, cache `A2:B` em memória por 5 min + `batchGet`, trava 1× por `empresa_id`, suporte a múltiplos resultados por CNPJ).
   - Slide-over Drawer lateral para editar **Responsável** e **Notas** e acionar contatos em 1 clique.
 - **Submódulo `Configurações → Usuários` (`#configuracoes/usuarios`):**
   - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS.
@@ -76,8 +79,8 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 
 ## 4. Limitações Conhecidas & Débitos Técnicos
 
-1. **Ativação da Ponte Google Apps Script (`SHEETS_LOOKUP_URL` / `SHEETS_LOOKUP_SECRET`):**
-   - O backend e o frontend de Oportunidades já estão publicados e operacionais; falta apenas publicar o Web App do Apps Script na planilha corporativa e cadastrar `SHEETS_LOOKUP_URL` e `SHEETS_LOOKUP_SECRET` nas variáveis de ambiente da Vercel para habilitar a busca sob demanda nas 188.294 linhas.
+1. **Google Sheets API v4 (Service Account) Ativa:**
+   - `GOOGLE_SHEETS_SPREADSHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` configuradas criptografadas na Vercel (`production`, `preview`, `development`) com acesso de leitura à planilha corporativa. Cold index leva ~4s e buscas warm ~330ms.
 2. **SMTP Customizado & `SUPABASE_SECRET_KEY` Configurados:**
    - `SUPABASE_SECRET_KEY` configurada na Vercel e SMTP customizado da Hostinger ativo no Supabase.
 3. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
@@ -91,6 +94,6 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 
 ## 5. Próximos Passos Sugeridos
 
-- [ ] Publicar o Google Apps Script na planilha e adicionar `SHEETS_LOOKUP_URL` + `SHEETS_LOOKUP_SECRET` na Vercel para testar a busca e captura 1× ponta a ponta em `https://rev.revbox.com.br`.
+- [ ] Coletar feedback de uso real no módulo **Oportunidades** (novos campos de trabalho, filtros ou ações no cartão/Drawer).
 - [ ] (Opcional/Futuro) Ativar **Google OAuth** no Supabase Dashboard quando quiser oferecer login social além do código por e-mail.
 - [ ] Adicionar confirmação antes de excluir um usuário e incluir `favicon` minimalista.

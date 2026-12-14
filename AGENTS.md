@@ -23,6 +23,7 @@ O repositório `issoevinicius-ops/REV` é **PÚBLICO** no GitHub. **Nunca** vers
 
 - Arquivos `.env`, `.env.local`, `.env.*` (apenas `.env.example` com valores vazios é permitido) ou diretório `.vercel/`.
 - Chaves de API ou JWTs do Supabase (`sb_publishable_*`, `sb_secret_*`, tokens `eyJ...`, `service_role`).
+- Credenciais GCP / Google Sheets (`GOOGLE_SERVICE_ACCOUNT_*`, chaves privadas RSA `BEGIN PRIVATE KEY`, IDs de planilhas corporativas privadas).
 - Links de bypass/compartilhamento da Vercel contendo `?_vercel_share=...` ou tokens de autenticação/OIDC.
 - E-mails pessoais ou corporativos reais cadastrados no banco de dados (ex.: seeds de usuários reais ficam no Supabase, nunca hardcoded no Git).
 - IDs/tokens privados desnecessários que possam ser descobertos dinamicamente via MCP (`list_projects`, `list_teams`).
@@ -54,7 +55,7 @@ As decisões abaixo foram explicitamente definidas pelo Vinicius e devem ser res
 - **Banco de Dados (Supabase):**
   - Toda alteração de schema deve ser aplicada via Supabase MCP (`apply_migration`), espelhada como arquivo `.sql` em `supabase/migrations/` no Git, seguir boas práticas Postgres (`bigint generated always as identity`, `text`, `timestamptz`, índices e constraints idempotentes), manter **RLS habilitado** e passar por `get_advisors` (`security`).
 - **Backend (Vercel Functions):**
-  - Manter o runtime padrão **Node.js** (evitar Edge) em `/api/*.js`, com região fixada em `gru1` (`vercel.json`) para baixa latência com o Supabase `sa-east-1`.
+  - Manter o runtime padrão **Node.js** (evitar Edge) em `/api/**/*.js`, com região fixada em `gru1` (`vercel.json`) para baixa latência com o Supabase `sa-east-1`.
   - Consumir as credenciais do Supabase exclusivamente via `process.env` no servidor (nunca hardcode no frontend).
   - Instrumentar rotas de negócio com Vercel Custom Metrics (`metric()` de `@vercel/functions`, versão pinada em `package.json`).
 - **Deploy & Verificação:**

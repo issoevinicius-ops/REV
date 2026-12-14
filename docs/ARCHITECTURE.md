@@ -10,18 +10,19 @@ O **Rev** adota uma arquitetura enxuta, Zero-Trust, de baixa latência na Améri
 
 ```mermaid
 flowchart LR
-  User["Navegador do Usuário"] -->|"HTTPS (Static + CSP/SRI)"| VercelCDN["Vercel Edge CDN\n(index.html, styles.css, app.js)"]
+  User["Navegador do Usuário"] -->|"HTTPS (Static + CSP/SRI)"| VercelCDN["Vercel Edge CDN\n(index.html, css/*, js/*)"]
   User -->|"OTP / Sessão\n(Publishable Key)"| GoTrue["Supabase Auth (GoTrue)\nEmail OTP 6–8 dígitos"]
-  User -->|"Bearer JWT\n/api/auth/* · /api/session · /api/users"| VercelFn["Vercel Functions (Node.js)\nRegião gru1"]
-  VercelFn -->|"Promise.all: /auth/v1/user + /rest/v1/users\n(JWT do usuário · SUPABASE_SECRET_KEY só em send-otp)"| Supabase["Supabase PostgreSQL 17\nProjeto REV · Região sa-east-1"]
+  User -->|"Bearer JWT\n/api/auth/* · /api/session · /api/users · /api/opportunities*"| VercelFn["Vercel Functions (Node.js)\nRegião gru1"]
+  VercelFn -->|"Promise.all: /auth/v1/user + /rest/v1/*\n(JWT do usuário · RLS Zero-Trust)"| Supabase["Supabase PostgreSQL 17\nProjeto REV · Região sa-east-1"]
+  VercelFn -->|"Service Account JWT (RS256)\nLookup A2:B cache + batchGet"| Sheets["Google Sheets API v4\nBase Corporativa (188k linhas)"]
   GitHub["GitHub\nissoevinicius-ops/REV (main)"] -->|"Auto Deploy on Push"| VercelCDN
   GitHub -->|"Auto Deploy on Push"| VercelFn
 ```
 
 ### Princípios Arquiteturais
 - **Proximidade geográfica:** Vercel Functions pinadas em **`gru1` (São Paulo)** via [`vercel.json`](../vercel.json), falando diretamente com o Supabase em **`sa-east-1` (São Paulo)**.
-- **Fronteira de credenciais no servidor:** o navegador recebe apenas `SUPABASE_URL` e a chave pública (`SUPABASE_PUBLISHABLE_KEY`) via `GET /api/auth-config` (para o SDK `@supabase/supabase-js` verificar OTP e gerenciar sessão). `SUPABASE_SECRET_KEY` fica **exclusivamente** no servidor em `/api/auth/send-otp` para checar a allowlist antes de disparar e-mails, e todas as operações de dados em `/api/users` e `/api/session` usam o **JWT do próprio usuário** sob RLS.
-- **Zero build step no frontend:** HTML, CSS e JS puros entregues direto pela CDN da Vercel com `<script defer>`, SRI (`sha384`) e Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
+- **Fronteira de credenciais no servidor:** o navegador recebe apenas `SUPABASE_URL` e a chave pública (`SUPABASE_PUBLISHABLE_KEY`) via `GET /api/auth-config`. `SUPABASE_SECRET_KEY` fica **exclusivamente** no servidor em `/api/auth/send-otp`, as credenciais de Service Account do Google ficam **exclusivamente** no servidor em `api/_lib/sheets.js`, e todas as operações de dados em `/api/users`, `/api/session` e `/api/opportunities/*` usam o **JWT do próprio usuário** sob RLS.
+- **Zero build step no frontend:** HTML, CSS e ES Modules nativos (`<script type="module">` para `js/main.js` + `<script defer>` com SRI `sha384` para `@supabase/supabase-js`) entregues direto pela CDN da Vercel com Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
 
 ---
 
