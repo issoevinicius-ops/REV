@@ -44,7 +44,7 @@ As decisões abaixo foram explicitamente definidas pelo Vinicius e devem ser res
 4. **Módulo `Configurações → Usuários`:**
    - Clicar na engrenagem chama diretamente o submódulo **Usuários**.
    - O cadastro de usuário contém **estritamente 3 campos**: **Nome**, **Sobrenome** e **Email** (nada além disso até nova decisão).
-5. **Cabeçalho do Sistema:** manter a linha discreta de breadcrumb à esquerda e a pílula de status `Vercel · Supabase sa-east-1` à direita.
+5. **Cabeçalho do Sistema (Topbar):** manter o wordmark **`Rev`** à esquerda (sem breadcrumb de título) e o e-mail do usuário autenticado + botão **`Sair`** à direita.
 
 ---
 

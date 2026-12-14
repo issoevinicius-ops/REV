@@ -13,7 +13,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 | Camada | Recurso | Região / Stack | Status |
 |---|---|---|---|
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
-| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Function | **READY** (`dpl_3maLomHZkXkkmguBDcqEtXzLGRyr` · commit `bc2820b`) |
+| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_44PJwmd28hRBWAgNge3HpyE1k3xh` · commit `37071fa`) |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
 | **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 1 tabela (`public.users`) |
 | **Integração Env** | 9 variáveis de ambiente (`SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`, `VITE_SUPABASE_*`) | `production`, `preview`, `development` | Configuradas na Vercel (encrypted) |
@@ -48,7 +48,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 8. **Autenticação por Código no E-mail (OTP 6 dígitos) + Endurecimento RLS Zero-Trust (2026-12-14):**
    - Aplicadas migrations `20261214160405_harden_users_rls` e `20261214161704_enable_email_otp_rls` revogando todos os privilégios de `anon`/`PUBLIC` e restringindo `public.users` via funções `SECURITY DEFINER` no schema `private` (`private.verified_auth_email()`, `private.is_registered_user()`, `private.users_count()`), com `0` alertas nos advisors de segurança.
    - Implementada verificação Zero-Trust de JWT e disparo protegido de OTP no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/auth/send-otp.js`](../api/auth/send-otp.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)): OTP só é disparado se o e-mail existir em `public.users` (anti-enumeração com `200 { ok: true }`), e sessões são validadas no GoTrue (`/auth/v1/user`) + allowlist sob JWT do usuário.
-   - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos (**E-mail → Código de 6–8 dígitos**, card `380×412px`, controles `44px`, wordmark `Rev` a `28px`) + Popover de Conta/Logout no medalhão de iniciais do topo.
+   - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos (**E-mail → Código de 6–8 dígitos**, card `380×412px`, controles `44px`, wordmark `Rev` animado a `28px`, sem subtítulo), topbar com **`Rev`** + e-mail/Sair, e retorno à Home com 1 clique no medalhão de iniciais.
    - Adicionados Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) em [`vercel.json`](../vercel.json), hash SRI no SDK `@supabase/supabase-js` e auditoria independente aprovada por subagente Auditor de Segurança (`0` CRITICAL/HIGH/MEDIUM).
 9. **Otimização de Latência de Boot Zero-Trust (2026-12-14):**
    - Paralelizadas as chamadas GoTrue + PostgREST via `Promise.all` com fast-fail local de JWT malformado/expirado em [`api/_lib/auth.js`](../api/_lib/auth.js).
@@ -80,13 +80,13 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
    - SMTP customizado da Hostinger ativo no **Supabase Dashboard** (`Authentication → Notifications → SMTP Settings`), removendo o limite de 2–4 e-mails/hora do SMTP padrão.
    - Google OAuth permanece suportado no backend/RLS para ativação futura quando desejado.
 2. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
-   - Os domínios `*.vercel.app` mantêm proteção SSO (`all_except_custom_domains`). O domínio customizado `https://rev.revbox.com.br` é público na internet e protegido agora pelo **Auth Gate** do próprio REV.
+   - Os domínios `*.vercel.app` mantêm proteção SSO (`all_except_custom_domains`). O domínio customizado `https://rev.revbox.com.br` é público na internet e protegido agora pelo **Auth Gate** do próprio Rev.
 3. **Ausência de `favicon.ico`:**
    - O navegador gera um `404` inofensivo ao buscar `/favicon.ico`. Fácil de resolver adicionando um ícone SVG leve.
 4. **Stack Vanilla sem Bundler/Framework:**
    - Hoje o frontend é HTML + CSS + JS vanilla servido direto na Vercel, ideal pela simplicidade e velocidade de deploy (~5s). Se surgirem múltiplos módulos complexos com estado compartilhado e rotas profundas, avaliar migração planejada (ex.: Vite ou Next.js).
 5. **Observabilidade de Custom Metrics:**
-   - `api/users.js` e `api/session.js` emitem métricas via `@vercel/functions` (`4.0.0`); em plano Hobby a chamada funciona como *no-op* seguro sem quebrar o runtime.
+   - `api/users.js`, `api/session.js` e `api/auth/send-otp.js` emitem métricas via `@vercel/functions` (`4.0.0`); em plano Hobby a chamada funciona como *no-op* seguro sem quebrar o runtime.
 6. **Sem Confirmação de Exclusão em Usuários:**
    - O botão de excluir na linha remove o registro diretamente via `DELETE /api/users?id=...` (com proteção contra auto-exclusão e exclusão do último usuário). Vale adicionar um diálogo simples de confirmação antes de escalar para uso em equipe.
 
@@ -94,7 +94,6 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 
 ## 5. Próximos Passos Sugeridos
 
-- [ ] Validar o recebimento e login com código OTP de 6 dígitos em `https://rev.revbox.com.br` (e configurar SMTP próprio no Supabase se precisar de maior volume).
-- [ ] (Opcional/Futuro) Ativar **Google OAuth** no Supabase Dashboard quando quiser oferecer login social além do código por e-mail.
 - [ ] Definir os próximos módulos de negócio que entrarão no rail lateral (ícones + tooltips + submódulos).
+- [ ] (Opcional/Futuro) Ativar **Google OAuth** no Supabase Dashboard quando quiser oferecer login social além do código por e-mail.
 - [ ] Adicionar confirmação antes de excluir um usuário e incluir `favicon` minimalista.
