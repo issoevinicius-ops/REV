@@ -92,4 +92,4 @@ Definida em [`20261213170731_create_users_table.sql`](../supabase/migrations/202
 1. **Desenvolvimento / Edição:** alterações versionadas na branch `main` de `issoevinicius-ops/REV`.
 2. **Deploy Automático:** o **Vercel GitHub App** detecta cada push na `main`, instala dependências via `package-lock.json`, publica os assets estáticos e implanta `api/users.js` em `gru1`.
 3. **Variáveis de Ambiente:** mantidas exclusivamente na Vercel (veja contrato em [`.env.example`](../.env.example)), nunca commitadas no repositório público.
-4. **Proteção de Deploy:** Vercel SSO Protection ativo em `*.vercel.app` (`all_except_custom_domains`).
+4. **Domínio & Proteção de Deploy:** Domínio customizado `https://rev.revbox.com.br` ativo via CNAME na Hostinger com SSL automático; Vercel SSO Protection ativo nos domínios `*.vercel.app` (`all_except_custom_domains`).

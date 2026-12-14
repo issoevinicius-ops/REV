@@ -59,7 +59,7 @@ As credenciais de integração entre a Vercel e o Supabase ficam armazenadas exc
 
 ## Fluxo de Deploy
 
-Qualquer alteração enviada para a branch `main` dispara automaticamente o build e o deploy de produção na Vercel (`https://rev-two-chi.vercel.app`):
+Qualquer alteração enviada para a branch `main` dispara automaticamente o build e o deploy de produção na Vercel (`https://rev.revbox.com.br`):
 
 1. Edite o código (e, se houver alteração de banco, aplique a migration no Supabase e salve o `.sql` correspondente em `supabase/migrations/`).
 2. Atualize [`docs/PROJECT_STATE.md`](./docs/PROJECT_STATE.md) (e [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) se houver mudança estrutural).

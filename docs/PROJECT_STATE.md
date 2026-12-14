@@ -2,18 +2,19 @@
 
 > **Última atualização:** 2026-12-14  
 > **Branch principal:** `main` (`issoevinicius-ops/REV`)  
-> **URL de Produção:** `https://rev-two-chi.vercel.app` (protegida por Vercel SSO Deployment Protection)
+> **URL de Produção:** `https://rev.revbox.com.br` (domínio customizado ativo com HTTPS · alias `https://rev-two-chi.vercel.app` protegido por Vercel SSO)
 
 ---
 
 ## 1. Resumo Executivo (Onde Estamos)
 
-A base de infraestrutura, o design da barra lateral SaaS minimalista e o primeiro módulo funcional conectado ponta a ponta (**`Configurações → Usuários`**) estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
+A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design da barra lateral SaaS minimalista e o primeiro módulo funcional conectado ponta a ponta (**`Configurações → Usuários`**) estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
 
 | Camada | Recurso | Região / Stack | Status |
 |---|---|---|---|
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
-| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Function | **READY** (`dpl_3Ju6vTjsipN4X3rjUzQH5frYd8Yx` · commit `eaaccba`) |
+| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Function | **READY** (`dpl_3maLomHZkXkkmguBDcqEtXzLGRyr` · commit `bc2820b`) |
+| **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
 | **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 1 tabela (`public.users`) |
 | **Integração Env** | 9 variáveis de ambiente (`SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`, `VITE_SUPABASE_*`) | `production`, `preview`, `development` | Configuradas na Vercel (encrypted) |
 
@@ -41,6 +42,9 @@ A base de infraestrutura, o design da barra lateral SaaS minimalista e o primeir
 6. **Documentação Completa no GitHub & Skill `rev-preflight` (2026-12-14):**
    - Espelhada a migration SQL em `supabase/migrations/`, adicionados `.env.example`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/PROJECT_STATE.md` e `docs/ARCHITECTURE.md`.
    - Criada a skill global **`rev-preflight`** para pré-voo automático em todas as próximas sessões.
+7. **Domínio Customizado `rev.revbox.com.br` Ativo (2026-12-14):**
+   - Adicionado `rev.revbox.com.br` ao projeto `rev` na Vercel e configurado `CNAME` na Hostinger (`36a0f1166f6576d5.vercel-dns-017.com`).
+   - DNS propagado, domínio verificado na Vercel (`misconfigured: false`) e certificado SSL/TLS ativo (`HTTP/2 200`).
 
 ---
 
@@ -66,8 +70,8 @@ A base de infraestrutura, o design da barra lateral SaaS minimalista e o primeir
    - **Ação obrigatória futura:** assim que autenticação for implementada, restringir imediatamente as políticas RLS para usuários autenticados/autorizados e usar tokens de sessão reais.
 2. **Iniciais do Usuário no Topo vêm do Primeiro Registro:**
    - Sem sessão autenticada, `syncTopUserInitials()` em [`app.js`](../app.js) lê o primeiro registro retornado por `/api/users` (`usersCache[0]`). Quando houver login, deve refletir o usuário autenticado na sessão.
-3. **Vercel Deployment Protection (SSO) Ativo:**
-   - Os domínios `*.vercel.app` têm proteção SSO (`all_except_custom_domains`). Usuários logados na Vercel acessam normalmente; automações/subagentes de navegador precisam gerar link temporário via `get_access_to_vercel_url` ou usar `vercel curl`.
+3. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
+   - Os domínios `*.vercel.app` mantêm proteção SSO (`all_except_custom_domains`). Já o domínio customizado `https://rev.revbox.com.br` está **público na internet** sem login da Vercel — o que reforça a prioridade do item 1 (autenticação própria).
 4. **Ausência de `favicon.ico`:**
    - O navegador gera um `404` inofensivo ao buscar `/favicon.ico`. Fácil de resolver adicionando um ícone SVG leve.
 5. **Stack Vanilla sem Bundler/Framework:**
