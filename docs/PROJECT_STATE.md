@@ -58,9 +58,10 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 - **Auth Gate (Email OTP + Allowlist):**
   - Acesso bloqueado por padrão (`checking` → `unauthenticated` → `otp_sent` → `authenticated` ou `unauthorized`).
   - Disparo de código OTP protegido no servidor (`/api/auth/send-otp`): só envia e-mail para endereços cadastrados em `public.users` (evitando gasto de cota SMTP e contas órfãs), mantendo resposta neutra anti-enumeração.
-- **Rail Lateral (`80px`, Light-only):**
-  - Topo: medalhão circular com iniciais sincronizadas do **usuário autenticado**; clique abre popover de Conta com nome, e-mail, **Início** e **Sair**.
-  - Rodapé: engrenagem `D6` de **Configurações** com tooltip no hover; clique abre `Configurações → Usuários` (`#configuracoes/usuarios`).
+- **Topbar & Rail Lateral (`80px`, Light-only):**
+  - Topbar esquerda: wordmark permanente **Rev** (sem breadcrumb de título); direita: e-mail do usuário autenticado + botão **Sair**.
+  - Rail topo: medalhão circular com iniciais sincronizadas do **usuário autenticado**; clique retorna à tela inicial com 1 clique (tooltip com nome completo no hover).
+  - Rail rodapé: engrenagem `D6` de **Configurações** com tooltip no hover; clique abre `Configurações → Usuários` (`#configuracoes/usuarios`).
 - **Submódulo `Usuários`:**
   - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS, com bloqueio de auto-exclusão e de exclusão do último usuário cadastrado.
 

@@ -17,17 +17,10 @@
   const userInitialsTopBtn = document.getElementById('user-initials-top');
   const topInitialsText = document.getElementById('top-initials-text');
   const topInitialsTooltip = document.getElementById('top-initials-tooltip');
-  const accountPopover = document.getElementById('account-popover');
-  const popoverInitialsText = document.getElementById('popover-initials-text');
-  const popoverUserName = document.getElementById('popover-user-name');
-  const popoverUserEmail = document.getElementById('popover-user-email');
-  const accountHomeBtn = document.getElementById('account-home-btn');
-  const accountLogoutBtn = document.getElementById('account-logout-btn');
   const settingsGearBtn = document.getElementById('nav-settings-gear');
 
-  const topbarModuleLabel = document.getElementById('topbar-module-label');
-  const topbarSep = document.getElementById('topbar-sep');
-  const topbarSubmoduleLabel = document.getElementById('topbar-submodule-label');
+  const topbarUserEmail = document.getElementById('topbar-user-email');
+  const topbarLogoutBtn = document.getElementById('topbar-logout-btn');
 
   const idleView = document.getElementById('idle-view');
   const settingsModule = document.getElementById('settings-module');
@@ -139,15 +132,15 @@
     if (!currentUser) return;
     const initials = getInitials(currentUser.first_name, currentUser.last_name);
     const fullName = `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim();
+    const email = currentUser.email || '';
 
     topInitialsText.textContent = initials;
-    popoverInitialsText.textContent = initials;
-    popoverUserName.textContent = fullName || 'Usuário';
-    popoverUserEmail.textContent = currentUser.email || '';
+    topbarUserEmail.textContent = email;
+    topbarUserEmail.title = email;
 
     if (fullName) {
       topInitialsTooltip.textContent = fullName;
-      userInitialsTopBtn.setAttribute('aria-label', fullName);
+      userInitialsTopBtn.setAttribute('aria-label', `${fullName} — Voltar para o início`);
     }
   }
 
@@ -156,46 +149,15 @@
     currentUser = null;
     usersCache = [];
     hasLoadedUsers = false;
-    closeAccountPopover(false);
+    topbarUserEmail.textContent = '';
+    topbarUserEmail.title = '';
     closeModal();
     returnToHome();
   }
 
-  // Account Popover Controls
-  function openAccountPopover() {
-    accountPopover.classList.remove('is-hidden');
-    userInitialsTopBtn.setAttribute('aria-expanded', 'true');
-  }
+  userInitialsTopBtn.addEventListener('click', returnToHome);
 
-  function closeAccountPopover(restoreFocus = false) {
-    if (accountPopover.classList.contains('is-hidden')) return;
-    accountPopover.classList.add('is-hidden');
-    userInitialsTopBtn.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) {
-      userInitialsTopBtn.focus();
-    }
-  }
-
-  function toggleAccountPopover() {
-    if (accountPopover.classList.contains('is-hidden')) {
-      openAccountPopover();
-    } else {
-      closeAccountPopover(false);
-    }
-  }
-
-  userInitialsTopBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleAccountPopover();
-  });
-
-  accountHomeBtn.addEventListener('click', () => {
-    closeAccountPopover(false);
-    returnToHome();
-  });
-
-  accountLogoutBtn.addEventListener('click', async () => {
-    closeAccountPopover(false);
+  topbarLogoutBtn.addEventListener('click', async () => {
     resetLocalSessionState();
     if (supabaseClient) {
       await supabaseClient.auth.signOut().catch(() => {});
@@ -203,26 +165,10 @@
     setAuthState('unauthenticated');
   });
 
-  document.addEventListener('click', (e) => {
-    if (
-      !accountPopover.classList.contains('is-hidden') &&
-      !accountPopover.contains(e.target) &&
-      !userInitialsTopBtn.contains(e.target)
-    ) {
-      closeAccountPopover(false);
-    }
-  });
-
   // Navigation: Gear opens Configurações -> Usuários
   function openSettingsUsers() {
-    closeAccountPopover(false);
     settingsGearBtn.classList.add('is-active');
     settingsGearBtn.setAttribute('aria-expanded', 'true');
-
-    topbarModuleLabel.textContent = 'Configurações';
-    topbarSep.classList.remove('is-hidden');
-    topbarSubmoduleLabel.classList.remove('is-hidden');
-    topbarSubmoduleLabel.textContent = 'Usuários';
 
     idleView.classList.add('is-hidden');
     settingsModule.classList.remove('is-hidden');
@@ -239,10 +185,6 @@
   function returnToHome() {
     settingsGearBtn.classList.remove('is-active');
     settingsGearBtn.setAttribute('aria-expanded', 'false');
-
-    topbarModuleLabel.textContent = 'Sistema';
-    topbarSep.classList.add('is-hidden');
-    topbarSubmoduleLabel.classList.add('is-hidden');
 
     settingsModule.classList.add('is-hidden');
     idleView.classList.remove('is-hidden');
@@ -400,14 +342,8 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (!modalBackdrop.classList.contains('is-hidden')) {
-        closeModal();
-        return;
-      }
-      if (!accountPopover.classList.contains('is-hidden')) {
-        closeAccountPopover(true);
-      }
+    if (e.key === 'Escape' && !modalBackdrop.classList.contains('is-hidden')) {
+      closeModal();
     }
   });
 

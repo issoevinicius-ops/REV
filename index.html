@@ -95,57 +95,17 @@
   <div id="app-shell" class="app-shell is-hidden">
     <!-- Minimal Fixed Icon-Only SaaS Sidebar Rail -->
     <aside id="saas-sidebar" class="sidebar" aria-label="Barra lateral">
-      <!-- Top: Authenticated User Initials + Account Popover -->
+      <!-- Top: Authenticated User Initials (1-click Home) -->
       <div class="sidebar-top">
         <button
           id="user-initials-top"
           class="user-avatar-top"
           type="button"
-          aria-label="Conta do usuário"
-          aria-haspopup="menu"
-          aria-expanded="false"
-          aria-controls="account-popover"
+          aria-label="Voltar para o início"
         >
           <span id="top-initials-text">--</span>
-          <span id="top-initials-tooltip" class="rail-tooltip" role="tooltip">Conta</span>
+          <span id="top-initials-tooltip" class="rail-tooltip" role="tooltip">Início</span>
         </button>
-
-        <div
-          id="account-popover"
-          class="account-popover is-hidden"
-          role="menu"
-          aria-labelledby="user-initials-top"
-        >
-          <div class="account-popover-header">
-            <div class="account-popover-avatar" aria-hidden="true">
-              <span id="popover-initials-text">--</span>
-            </div>
-            <div class="account-popover-identity">
-              <span id="popover-user-name" class="account-popover-name">Usuário</span>
-              <span id="popover-user-email" class="account-popover-email"></span>
-            </div>
-          </div>
-
-          <div class="account-popover-divider" role="separator"></div>
-
-          <div class="account-popover-actions">
-            <button id="account-home-btn" class="account-menu-item" type="button" role="menuitem">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M2.5 6.8L8 2.4L13.5 6.8V13.2C13.5 13.53 13.23 13.8 12.9 13.8H3.1C2.77 13.8 2.5 13.53 2.5 13.2V6.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
-              </svg>
-              <span>Início</span>
-            </button>
-
-            <div class="account-popover-divider" role="separator"></div>
-
-            <button id="account-logout-btn" class="account-menu-item is-danger" type="button" role="menuitem">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M6.2 13.5H3.6C3.05 13.5 2.6 13.05 2.6 12.5V3.5C2.6 2.95 3.05 2.5 3.6 2.5H6.2M10.4 10.9L13.4 8M13.4 8L10.4 5.1M13.4 8H5.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <span>Sair</span>
-            </button>
-          </div>
-        </div>
       </div>
 
       <!-- Spacer / Future Icon-Only Modules Area -->
@@ -181,15 +141,28 @@
     <!-- Main Canvas Sheet -->
     <main class="canvas-sheet">
       <header class="canvas-topbar">
-        <div class="topbar-breadcrumb">
-          <span id="topbar-module-label" class="topbar-title">Sistema</span>
-          <span id="topbar-sep" class="topbar-sep is-hidden" aria-hidden="true">/</span>
-          <span id="topbar-submodule-label" class="topbar-current is-hidden">Usuários</span>
-        </div>
+        <span class="topbar-brand">Rev</span>
 
-        <div class="integration-pill" title="Vercel + Supabase conectados">
-          <span class="integration-dot" aria-hidden="true"></span>
-          <span>Vercel · Supabase sa-east-1</span>
+        <div class="topbar-session">
+          <span id="topbar-user-email" class="topbar-user-email" title=""></span>
+          <span class="topbar-divider" aria-hidden="true"></span>
+          <button
+            id="topbar-logout-btn"
+            class="topbar-logout-btn"
+            type="button"
+            aria-label="Sair da conta"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M6.2 13.5H3.6C3.05 13.5 2.6 13.05 2.6 12.5V3.5C2.6 2.95 3.05 2.5 3.6 2.5H6.2M10.4 10.9L13.4 8M13.4 8L10.4 5.1M13.4 8H5.8"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>Sair</span>
+          </button>
         </div>
       </header>
 
