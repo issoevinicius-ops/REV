@@ -48,7 +48,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 8. **Autenticação por Código no E-mail (OTP 6 dígitos) + Endurecimento RLS Zero-Trust (2026-12-14):**
    - Aplicadas migrations `20261214160405_harden_users_rls` e `20261214161704_enable_email_otp_rls` revogando todos os privilégios de `anon`/`PUBLIC` e restringindo `public.users` via funções `SECURITY DEFINER` no schema `private` (`private.verified_auth_email()`, `private.is_registered_user()`, `private.users_count()`), com `0` alertas nos advisors de segurança.
    - Implementada verificação Zero-Trust de JWT e disparo protegido de OTP no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/auth/send-otp.js`](../api/auth/send-otp.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)): OTP só é disparado se o e-mail existir em `public.users` (anti-enumeração com `200 { ok: true }`), e sessões são validadas no GoTrue (`/auth/v1/user`) + allowlist sob JWT do usuário.
-   - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos (**E-mail → Código de 6 dígitos**) + Popover de Conta/Logout no medalhão de iniciais do topo.
+   - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos (**E-mail → Código de 6–8 dígitos**, card `380×412px`, controles `44px`, wordmark `Rev` a `28px`) + Popover de Conta/Logout no medalhão de iniciais do topo.
    - Adicionados Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) em [`vercel.json`](../vercel.json), hash SRI no SDK `@supabase/supabase-js` e auditoria independente aprovada por subagente Auditor de Segurança (`0` CRITICAL/HIGH/MEDIUM).
 
 ---
