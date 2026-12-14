@@ -1,4 +1,4 @@
-# REV — Estado Atual do Projeto (`PROJECT_STATE.md`)
+# Rev — Estado Atual do Projeto (`PROJECT_STATE.md`)
 
 > **Última atualização:** 2026-12-14  
 > **Branch principal:** `main` (`issoevinicius-ops/REV`)  

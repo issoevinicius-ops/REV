@@ -1,5 +1,5 @@
 /* ==========================================================================
-   REV — Apple HIG × Google Material 3 Light SaaS Rail & Settings Design System
+   Rev — Apple HIG × Google Material 3 Light SaaS Rail & Settings Design System
    ========================================================================== */
 
 :root {
@@ -774,11 +774,12 @@ button {
 }
 
 .auth-brand {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   color: var(--ink-primary);
-  line-height: 1.2;
+  line-height: 1.15;
+  font-optical-sizing: auto;
 }
 
 .auth-subtitle {

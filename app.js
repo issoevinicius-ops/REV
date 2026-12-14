@@ -115,7 +115,7 @@
       authCard.classList.remove('is-hidden');
       appShell.classList.add('is-hidden');
 
-      authSubtitle.textContent = `Se ${pendingOtpEmail} estiver cadastrado no REV, enviaremos um código em instantes.`;
+      authSubtitle.textContent = `Se ${pendingOtpEmail} estiver cadastrado no Rev, enviaremos um código em instantes.`;
       authEmailForm.classList.add('is-hidden');
       authOtpForm.classList.remove('is-hidden');
       btnVerifyOtp.disabled = false;
@@ -525,7 +525,7 @@
 
       resetLocalSessionState();
       if (res.status === 403) {
-        setAuthState('unauthorized', payload.error || 'Este e-mail não está cadastrado no REV.');
+        setAuthState('unauthorized', payload.error || 'Este e-mail não está cadastrado no Rev.');
       } else {
         setAuthState('unauthenticated');
       }

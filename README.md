@@ -1,4 +1,4 @@
-# REV
+# Rev
 
 Aplicação web SaaS construída com estética refinada inspirada nas diretrizes **Apple Human Interface Guidelines (HIG)** e **Google Material 3**, hospedada na **Vercel** e integrada ao banco **PostgreSQL no Supabase** (ambos em São Paulo — `gru1` / `sa-east-1`).
 

@@ -1,4 +1,4 @@
-# REV — Arquitetura Técnica (`ARCHITECTURE.md`)
+# Rev — Arquitetura Técnica (`ARCHITECTURE.md`)
 
 > **Última atualização:** 2026-12-14
 
@@ -6,7 +6,7 @@
 
 ## 1. Visão Geral da Arquitetura
 
-O **REV** adota uma arquitetura enxuta, de baixa latência na América do Sul e sem exposição de credenciais no frontend:
+O **Rev** adota uma arquitetura enxuta, de baixa latência na América do Sul e sem exposição de credenciais no frontend:
 
 ```mermaid
 flowchart LR

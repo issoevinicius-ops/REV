@@ -124,7 +124,7 @@ export async function authenticateRequest(request) {
       ok: false,
       status: 403,
       outcome: 'forbidden',
-      error: 'Este e-mail não está cadastrado no REV.',
+      error: 'Este e-mail não está cadastrado no Rev.',
     };
   }
 
