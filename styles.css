@@ -765,6 +765,12 @@ button {
   flex-direction: column;
   gap: 26px;
   animation: modalPop 190ms var(--ease-spring);
+  transition: padding-top 220ms var(--ease-spring), gap 220ms var(--ease-spring);
+}
+
+.auth-card:has(#auth-subtitle.is-hidden) {
+  padding-top: 62px;
+  gap: 32px;
 }
 
 .auth-card-header {
@@ -779,9 +785,26 @@ button {
   font-size: 28px;
   font-weight: 600;
   letter-spacing: -0.03em;
-  color: var(--ink-primary);
   line-height: 1.1;
   font-optical-sizing: auto;
+  color: var(--ink-primary);
+  background-image: linear-gradient(
+    110deg,
+    var(--ink-primary) 0%,
+    var(--ink-primary) 40%,
+    var(--accent-bg) 50%,
+    var(--ink-primary) 60%,
+    var(--ink-primary) 100%
+  );
+  background-size: 260% 100%;
+  background-position: 100% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  will-change: transform, opacity;
+  animation:
+    authBrandIn 360ms var(--ease-spring) 60ms both,
+    authBrandSheen 8s cubic-bezier(0.45, 0, 0.55, 1) 900ms infinite;
 }
 
 .auth-subtitle {
@@ -790,6 +813,64 @@ button {
   line-height: 1.5;
   letter-spacing: -0.008em;
   max-width: 26ch;
+}
+
+.auth-subtitle:not(.is-hidden),
+#auth-otp-form:not(.is-hidden) {
+  animation: authStepIn 240ms var(--ease-spring) both;
+}
+
+@keyframes authBrandIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes authBrandSheen {
+  0%,
+  68% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes authStepIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-card,
+  .auth-error-banner,
+  .auth-subtitle:not(.is-hidden),
+  #auth-otp-form:not(.is-hidden) {
+    animation: none;
+  }
+
+  .auth-card {
+    transition: none;
+  }
+
+  .auth-brand {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: var(--ink-primary);
+    will-change: auto;
+  }
 }
 
 .auth-error-banner {

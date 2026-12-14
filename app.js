@@ -93,7 +93,8 @@
       authCard.classList.remove('is-hidden');
       appShell.classList.add('is-hidden');
 
-      authSubtitle.textContent = 'Acesso restrito a usuários autorizados.';
+      authSubtitle.textContent = '';
+      authSubtitle.classList.add('is-hidden');
       authEmailForm.classList.remove('is-hidden');
       authOtpForm.classList.add('is-hidden');
       btnSendOtp.disabled = false;
@@ -116,6 +117,7 @@
       appShell.classList.add('is-hidden');
 
       authSubtitle.textContent = `Se ${pendingOtpEmail} estiver cadastrado no Rev, enviaremos um código em instantes.`;
+      authSubtitle.classList.remove('is-hidden');
       authEmailForm.classList.add('is-hidden');
       authOtpForm.classList.remove('is-hidden');
       btnVerifyOtp.disabled = false;
