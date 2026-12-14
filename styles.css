@@ -838,9 +838,9 @@ button {
 
 .auth-otp-input {
   text-align: center;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.2em;
   font-variant-numeric: tabular-nums;
 }
 

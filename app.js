@@ -115,7 +115,7 @@
       authCard.classList.remove('is-hidden');
       appShell.classList.add('is-hidden');
 
-      authSubtitle.textContent = `Digite o código de 6 dígitos enviado para ${pendingOtpEmail}.`;
+      authSubtitle.textContent = `Digite o código enviado para ${pendingOtpEmail}.`;
       authEmailForm.classList.add('is-hidden');
       authOtpForm.classList.remove('is-hidden');
       btnVerifyOtp.disabled = false;
@@ -580,8 +580,8 @@
     if (!supabaseClient || !pendingOtpEmail) return;
 
     const token = authOtpInput.value.replace(/\D/g, '').trim();
-    if (token.length !== 6) {
-      setAuthState('otp_sent', 'Informe os 6 dígitos do código enviado para o seu e-mail.');
+    if (token.length < 6 || token.length > 8) {
+      setAuthState('otp_sent', 'Informe o código de verificação enviado para o seu e-mail.');
       return;
     }
 
