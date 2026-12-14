@@ -70,9 +70,9 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 
 > Registrar com transparência para que qualquer humano ou IA entenda os limites atuais antes de evoluir o sistema:
 
-1. **Configuração de SMTP + `SUPABASE_SECRET_KEY` na Vercel:**
-   - Para `/api/auth/send-otp` consultar a allowlist antes de disparar e-mails, é necessário adicionar `SUPABASE_SECRET_KEY` (ou `SUPABASE_SERVICE_ROLE_KEY`) nas Environment Variables do projeto `rev` na Vercel.
-   - Configurar SMTP próprio no **Supabase Dashboard** (`Authentication → Notifications → SMTP Settings`) para remover o limite de ~2–4 e-mails/hora do SMTP padrão, e garantir `Site URL` = `https://rev.revbox.com.br` + template com `{{ .Token }}`.
+1. **SMTP Customizado & `SUPABASE_SECRET_KEY` Configurados:**
+   - `SUPABASE_SECRET_KEY` configurada na Vercel para que `/api/auth/send-otp` valide a allowlist antes de disparar e-mails.
+   - SMTP customizado da Hostinger ativo no **Supabase Dashboard** (`Authentication → Notifications → SMTP Settings`), removendo o limite de 2–4 e-mails/hora do SMTP padrão.
    - Google OAuth permanece suportado no backend/RLS para ativação futura quando desejado.
 2. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
    - Os domínios `*.vercel.app` mantêm proteção SSO (`all_except_custom_domains`). O domínio customizado `https://rev.revbox.com.br` é público na internet e protegido agora pelo **Auth Gate** do próprio REV.
