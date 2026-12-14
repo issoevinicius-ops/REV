@@ -1,7 +1,22 @@
 (() => {
+  const authGate = document.getElementById('auth-gate');
+  const authChecking = document.getElementById('auth-checking');
+  const authCard = document.getElementById('auth-card');
+  const authErrorBanner = document.getElementById('auth-error-banner');
+  const authErrorText = document.getElementById('auth-error-text');
+  const btnGoogleLogin = document.getElementById('btn-google-login');
+  const btnGoogleLabel = document.getElementById('btn-google-label');
+  const appShell = document.getElementById('app-shell');
+
   const userInitialsTopBtn = document.getElementById('user-initials-top');
   const topInitialsText = document.getElementById('top-initials-text');
   const topInitialsTooltip = document.getElementById('top-initials-tooltip');
+  const accountPopover = document.getElementById('account-popover');
+  const popoverInitialsText = document.getElementById('popover-initials-text');
+  const popoverUserName = document.getElementById('popover-user-name');
+  const popoverUserEmail = document.getElementById('popover-user-email');
+  const accountHomeBtn = document.getElementById('account-home-btn');
+  const accountLogoutBtn = document.getElementById('account-logout-btn');
   const settingsGearBtn = document.getElementById('nav-settings-gear');
 
   const topbarModuleLabel = document.getElementById('topbar-module-label');
@@ -28,13 +43,20 @@
   const inputEmail = document.getElementById('input-email');
   const formErrorMsg = document.getElementById('form-error-msg');
 
+  let supabaseClient = null;
+  let currentSession = null;
+  let currentUser = null;
+  let authState = 'checking';
   let usersCache = [];
   let hasLoadedUsers = false;
 
   function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str ?? '';
-    return div.innerHTML;
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function getInitials(firstName, lastName) {
@@ -43,21 +65,129 @@
     return (f + l).toUpperCase() || 'U';
   }
 
-  function syncTopUserInitials() {
-    const primaryUser = usersCache[0];
-    if (!primaryUser) return;
+  function setAuthState(nextState, errorMessage = '') {
+    authState = nextState;
+    authGate.setAttribute('data-auth-state', nextState);
 
-    const initials = getInitials(primaryUser.first_name, primaryUser.last_name);
-    const fullName = `${primaryUser.first_name || ''} ${primaryUser.last_name || ''}`.trim();
+    if (nextState === 'checking') {
+      authGate.classList.remove('is-hidden');
+      authChecking.classList.remove('is-hidden');
+      authCard.classList.add('is-hidden');
+      authErrorBanner.classList.add('is-hidden');
+      appShell.classList.add('is-hidden');
+      return;
+    }
+
+    if (nextState === 'unauthenticated') {
+      authGate.classList.remove('is-hidden');
+      authChecking.classList.add('is-hidden');
+      authCard.classList.remove('is-hidden');
+      authErrorBanner.classList.add('is-hidden');
+      btnGoogleLabel.textContent = 'Continuar com o Google';
+      btnGoogleLogin.disabled = false;
+      appShell.classList.add('is-hidden');
+      return;
+    }
+
+    if (nextState === 'unauthorized') {
+      authGate.classList.remove('is-hidden');
+      authChecking.classList.add('is-hidden');
+      authCard.classList.remove('is-hidden');
+      authErrorText.textContent = errorMessage || 'Este e-mail não está cadastrado no REV.';
+      authErrorBanner.classList.remove('is-hidden');
+      btnGoogleLabel.textContent = 'Tentar com outra conta Google';
+      btnGoogleLogin.disabled = false;
+      appShell.classList.add('is-hidden');
+      return;
+    }
+
+    if (nextState === 'authenticated') {
+      authGate.classList.add('is-hidden');
+      appShell.classList.remove('is-hidden');
+    }
+  }
+
+  function syncAuthenticatedIdentity() {
+    if (!currentUser) return;
+    const initials = getInitials(currentUser.first_name, currentUser.last_name);
+    const fullName = `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim();
+
     topInitialsText.textContent = initials;
+    popoverInitialsText.textContent = initials;
+    popoverUserName.textContent = fullName || 'Usuário';
+    popoverUserEmail.textContent = currentUser.email || '';
+
     if (fullName) {
       topInitialsTooltip.textContent = fullName;
       userInitialsTopBtn.setAttribute('aria-label', fullName);
     }
   }
 
-  // 1. Navigation: Gear opens Configurações -> Usuários
+  function resetLocalSessionState() {
+    currentSession = null;
+    currentUser = null;
+    usersCache = [];
+    hasLoadedUsers = false;
+    closeAccountPopover(false);
+    closeModal();
+    returnToHome();
+  }
+
+  // Account Popover Controls
+  function openAccountPopover() {
+    accountPopover.classList.remove('is-hidden');
+    userInitialsTopBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeAccountPopover(restoreFocus = false) {
+    if (accountPopover.classList.contains('is-hidden')) return;
+    accountPopover.classList.add('is-hidden');
+    userInitialsTopBtn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) {
+      userInitialsTopBtn.focus();
+    }
+  }
+
+  function toggleAccountPopover() {
+    if (accountPopover.classList.contains('is-hidden')) {
+      openAccountPopover();
+    } else {
+      closeAccountPopover(false);
+    }
+  }
+
+  userInitialsTopBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleAccountPopover();
+  });
+
+  accountHomeBtn.addEventListener('click', () => {
+    closeAccountPopover(false);
+    returnToHome();
+  });
+
+  accountLogoutBtn.addEventListener('click', async () => {
+    closeAccountPopover(false);
+    resetLocalSessionState();
+    if (supabaseClient) {
+      await supabaseClient.auth.signOut().catch(() => {});
+    }
+    setAuthState('unauthenticated');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (
+      !accountPopover.classList.contains('is-hidden') &&
+      !accountPopover.contains(e.target) &&
+      !userInitialsTopBtn.contains(e.target)
+    ) {
+      closeAccountPopover(false);
+    }
+  });
+
+  // Navigation: Gear opens Configurações -> Usuários
   function openSettingsUsers() {
+    closeAccountPopover(false);
     settingsGearBtn.classList.add('is-active');
     settingsGearBtn.setAttribute('aria-expanded', 'true');
 
@@ -73,7 +203,7 @@
       history.replaceState(null, '', '#configuracoes/usuarios');
     }
 
-    if (!hasLoadedUsers) {
+    if (!hasLoadedUsers && currentSession) {
       fetchUsers();
     }
   }
@@ -95,12 +225,32 @@
   }
 
   settingsGearBtn.addEventListener('click', openSettingsUsers);
-  userInitialsTopBtn.addEventListener('click', returnToHome);
 
-  // 2. Render Users List
+  // Authenticated Fetch Helper
+  async function apiFetch(url, options = {}) {
+    if (!currentSession?.access_token) {
+      throw new Error('Sessão expirada.');
+    }
+
+    const headers = new Headers(options.headers || {});
+    headers.set('Authorization', `Bearer ${currentSession.access_token}`);
+
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401) {
+      resetLocalSessionState();
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut().catch(() => {});
+      }
+      setAuthState('unauthenticated');
+      throw new Error('Sessão expirada. Entre novamente.');
+    }
+
+    return res;
+  }
+
+  // Render Users List
   function renderUsers() {
     usersCountBadge.textContent = String(usersCache.length);
-    syncTopUserInitials();
 
     if (usersCache.length === 0) {
       usersTbody.innerHTML = `
@@ -117,6 +267,12 @@
         const firstName = escapeHtml(u.first_name);
         const lastName = escapeHtml(u.last_name);
         const email = escapeHtml(u.email);
+        const isSelf = currentUser && u.id === currentUser.id;
+        const deleteTitle = isSelf
+          ? 'Você não pode excluir o usuário autenticado'
+          : 'Excluir usuário';
+        const deleteDisabledAttr = isSelf ? 'disabled' : '';
+
         return `
           <tr data-user-id="${u.id}">
             <td>
@@ -134,7 +290,7 @@
                     <path d="M11.4 2.6a1.414 1.414 0 0 1 2 2L5.5 12.5l-2.75.75.75-2.75L11.4 2.6Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
                   </svg>
                 </button>
-                <button class="row-icon-btn is-danger" type="button" data-action="delete" data-id="${u.id}" title="Excluir usuário" aria-label="Excluir ${firstName}">
+                <button class="row-icon-btn is-danger" type="button" data-action="delete" data-id="${u.id}" title="${deleteTitle}" aria-label="Excluir ${firstName}" ${deleteDisabledAttr}>
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="M3.25 4.5H12.75M6.25 4.5V3.25C6.25 2.84 6.59 2.5 7 2.5H9C9.41 2.5 9.75 2.84 9.75 3.25V4.5M4.5 4.5L5 12.75C5.03 13.17 5.38 13.5 5.8 13.5H10.2C10.62 13.5 10.97 13.17 11 12.75L11.5 4.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
@@ -149,13 +305,22 @@
 
   async function fetchUsers() {
     try {
-      const res = await fetch('/api/users');
+      const res = await apiFetch('/api/users');
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(payload.error || 'Erro ao carregar usuários.');
       }
       usersCache = Array.isArray(payload.users) ? payload.users : [];
       hasLoadedUsers = true;
+
+      if (currentUser) {
+        const refreshedSelf = usersCache.find((u) => u.id === currentUser.id);
+        if (refreshedSelf) {
+          currentUser = refreshedSelf;
+          syncAuthenticatedIdentity();
+        }
+      }
+
       renderUsers();
     } catch (err) {
       usersTbody.innerHTML = `
@@ -166,7 +331,7 @@
     }
   }
 
-  // 3. Modal Open / Close / Create / Edit / Delete
+  // Modal Open / Close / Create / Edit / Delete
   function showFormError(msg) {
     if (!msg) {
       formErrorMsg.textContent = '';
@@ -207,8 +372,14 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !modalBackdrop.classList.contains('is-hidden')) {
-      closeModal();
+    if (e.key === 'Escape') {
+      if (!modalBackdrop.classList.contains('is-hidden')) {
+        closeModal();
+        return;
+      }
+      if (!accountPopover.classList.contains('is-hidden')) {
+        closeAccountPopover(true);
+      }
     }
   });
 
@@ -242,7 +413,7 @@
 
     try {
       const isEdit = Boolean(idVal);
-      const res = await fetch('/api/users', {
+      const res = await apiFetch('/api/users', {
         method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
@@ -267,7 +438,7 @@
 
   usersTbody.addEventListener('click', async (e) => {
     const actionBtn = e.target.closest('[data-action]');
-    if (!actionBtn) return;
+    if (!actionBtn || actionBtn.disabled) return;
 
     const id = Number(actionBtn.getAttribute('data-id'));
     const action = actionBtn.getAttribute('data-action');
@@ -279,7 +450,7 @@
     } else if (action === 'delete') {
       actionBtn.disabled = true;
       try {
-        const res = await fetch(`/api/users?id=${id}`, { method: 'DELETE' });
+        const res = await apiFetch(`/api/users?id=${id}`, { method: 'DELETE' });
         if (res.ok) {
           usersCache = usersCache.filter((u) => u.id !== id);
           renderUsers();
@@ -290,10 +461,135 @@
     }
   });
 
-  // Sync top initials dynamically from backend on load
-  fetchUsers();
+  // Google OAuth Authentication Flow
+  async function validateSessionWithBackend(session) {
+    if (!session?.access_token) {
+      resetLocalSessionState();
+      setAuthState('unauthenticated');
+      return;
+    }
 
-  if (window.location.hash === '#configuracoes/usuarios') {
-    openSettingsUsers();
+    try {
+      const res = await fetch('/api/session', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const payload = await res.json().catch(() => ({}));
+
+      if (res.ok && payload.user) {
+        currentSession = session;
+        currentUser = payload.user;
+        syncAuthenticatedIdentity();
+        setAuthState('authenticated');
+
+        if (window.location.hash === '#configuracoes/usuarios') {
+          openSettingsUsers();
+        }
+        return;
+      }
+
+      await supabaseClient.auth.signOut().catch(() => {});
+      resetLocalSessionState();
+
+      if (res.status === 403) {
+        setAuthState('unauthorized', payload.error || 'Este e-mail não está cadastrado no REV.');
+      } else {
+        setAuthState('unauthenticated');
+      }
+    } catch {
+      setAuthState('unauthorized', 'Não foi possível validar sua sessão. Tente novamente.');
+    }
   }
+
+  btnGoogleLogin.addEventListener('click', async () => {
+    if (!supabaseClient) return;
+    btnGoogleLogin.disabled = true;
+    btnGoogleLabel.textContent = 'Redirecionando…';
+
+    try {
+      if (authState === 'unauthorized') {
+        await supabaseClient.auth.signOut().catch(() => {});
+      }
+
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+          queryParams: {
+            prompt: 'select_account',
+          },
+        },
+      });
+
+      if (error) {
+        setAuthState('unauthorized', 'Não foi possível iniciar o login com o Google.');
+      }
+    } catch {
+      setAuthState('unauthorized', 'Não foi possível iniciar o login com o Google.');
+    }
+  });
+
+  async function bootstrapAuth() {
+    setAuthState('checking');
+
+    // Handle OAuth callback errors in URL (e.g. user cancelled Google consent)
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get('error_description') || params.get('error');
+    if (oauthError) {
+      history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
+
+    try {
+      const cfgRes = await fetch('/api/auth-config');
+      const cfg = await cfgRes.json().catch(() => ({}));
+      if (!cfgRes.ok || !cfg.supabaseUrl || !cfg.supabaseKey || !window.supabase?.createClient) {
+        setAuthState('unauthorized', 'Configuração de autenticação indisponível.');
+        return;
+      }
+
+      supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
+        auth: {
+          flowType: 'pkce',
+          autoRefreshToken: true,
+          persistSession: true,
+          detectSessionInUrl: true,
+        },
+      });
+
+      supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') {
+          if (authState !== 'unauthorized') {
+            resetLocalSessionState();
+            setAuthState('unauthenticated');
+          }
+          return;
+        }
+
+        if (event === 'TOKEN_REFRESHED' && session) {
+          currentSession = session;
+          return;
+        }
+
+        if (event === 'SIGNED_IN' && session && authState !== 'authenticated') {
+          validateSessionWithBackend(session);
+        }
+      });
+
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error || !data?.session) {
+        if (oauthError) {
+          setAuthState('unauthorized', 'Autenticação cancelada ou não autorizada.');
+        } else {
+          setAuthState('unauthenticated');
+        }
+        return;
+      }
+
+      await validateSessionWithBackend(data.session);
+    } catch {
+      setAuthState('unauthorized', 'Erro ao inicializar autenticação.');
+    }
+  }
+
+  bootstrapAuth();
 })();

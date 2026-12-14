@@ -710,3 +710,308 @@ button {
   gap: 8px;
   margin-top: 4px;
 }
+
+/* ==========================================================================
+   Auth Gate — Checking, Minimal Google Login & Unauthorized State
+   ========================================================================== */
+
+.auth-gate {
+  position: fixed;
+  inset: 0;
+  background-color: var(--bg-shell);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  z-index: 200;
+}
+
+.auth-checking {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-tertiary);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.auth-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(15, 23, 42, 0.1);
+  border-top-color: var(--accent-bg);
+  animation: authSpin 650ms linear infinite;
+}
+
+@keyframes authSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--bg-canvas);
+  border-radius: 18px;
+  padding: 34px 30px 28px;
+  box-shadow:
+    0 10px 32px -6px rgba(15, 23, 42, 0.08),
+    0 2px 6px rgba(15, 23, 42, 0.03),
+    0 0 0 1px var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: modalPop 190ms var(--ease-spring);
+}
+
+.auth-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+
+.auth-brand {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.auth-subtitle {
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+  letter-spacing: -0.005em;
+}
+
+.auth-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: 10px;
+  background: var(--bg-danger-subtle);
+  border: 1px solid rgba(197, 34, 31, 0.16);
+  color: var(--ink-danger);
+  animation: modalPop 160ms var(--ease-spring);
+}
+
+.auth-error-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.auth-error-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.auth-error-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.auth-error-text {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #9e1b18;
+}
+
+.btn-google {
+  width: 100%;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-input);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 120ms var(--ease-spring),
+    opacity 140ms ease;
+}
+
+.btn-google:hover:not(:disabled) {
+  background: var(--bg-surface-subtle);
+  border-color: rgba(15, 23, 42, 0.22);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.btn-google:active:not(:disabled) {
+  transform: scale(0.985);
+  background: #f1f3f6;
+}
+
+.btn-google:focus-visible {
+  outline: none;
+  border-color: var(--accent-bg);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.btn-google:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.google-g-icon {
+  flex-shrink: 0;
+}
+
+.auth-footnote {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--ink-tertiary);
+  letter-spacing: -0.005em;
+}
+
+/* ==========================================================================
+   Sidebar Top — Account Popover (Logout & Navigation)
+   ========================================================================== */
+
+.sidebar-top {
+  position: relative;
+}
+
+.user-avatar-top[aria-expanded="true"] .rail-tooltip {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.user-avatar-top[aria-expanded="true"] {
+  border-color: rgba(11, 87, 208, 0.34);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.account-popover {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 12px);
+  width: 248px;
+  background: var(--bg-modal);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-radius: 14px;
+  box-shadow: var(--shadow-modal);
+  padding: 6px;
+  z-index: 120;
+  transform-origin: top left;
+  animation: popoverIn 150ms var(--ease-spring);
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: translateX(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.account-popover-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 10px;
+}
+
+.account-popover-avatar {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 50%;
+  background: var(--tonal-active-bg);
+  color: var(--tonal-active-icon);
+  display: grid;
+  place-items: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.account-popover-identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.account-popover-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-popover-email {
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-popover-divider {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 4px 6px;
+}
+
+.account-popover-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.account-menu-item {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+  text-align: left;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.account-menu-item:hover {
+  background: var(--state-hover);
+}
+
+.account-menu-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.account-menu-item.is-danger {
+  color: var(--ink-danger);
+}
+
+.account-menu-item.is-danger:hover {
+  background: var(--bg-danger-subtle);
+}

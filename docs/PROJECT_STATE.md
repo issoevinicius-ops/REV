@@ -45,18 +45,24 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 7. **Domínio Customizado `rev.revbox.com.br` Ativo (2026-12-14):**
    - Adicionado `rev.revbox.com.br` ao projeto `rev` na Vercel e configurado `CNAME` na Hostinger (`36a0f1166f6576d5.vercel-dns-017.com`).
    - DNS propagado, domínio verificado na Vercel (`misconfigured: false`) e certificado SSL/TLS ativo (`HTTP/2 200`).
+8. **Autenticação Obrigatória via Google OAuth + Endurecimento RLS Zero-Trust (2026-12-14):**
+   - Aplicada migration `20261214160405_harden_users_rls` revogando todos os privilégios de `anon`/`PUBLIC` e restringindo `public.users` via funções `SECURITY DEFINER` no schema `private` (`private.verified_google_email()`, `private.is_registered_user()`, `private.users_count()`), com `0` alertas nos advisors de segurança.
+   - Implementada verificação Zero-Trust de JWT no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)), validando assinatura no GoTrue (`/auth/v1/user`), provider `google` com e-mail verificado, e allowlist em `public.users` sob o JWT do usuário.
+   - Implementado Auth Gate minimalista (Apple HIG × Material 3) exclusivo para **Continuar com o Google** (PKCE) + Popover de Conta/Logout no medalhão de iniciais do topo.
+   - Adicionados Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) em [`vercel.json`](../vercel.json), hash SRI no SDK `@supabase/supabase-js` e auditoria independente aprovada por subagente Auditor de Segurança.
 
 ---
 
 ## 3. O que Está Ativo e Funcionando
 
+- **Auth Gate (Google OAuth + Allowlist):**
+  - Acesso bloqueado por padrão (`checking` → `unauthenticated` → `authenticated` ou `unauthorized`).
+  - Login exclusivamente com **Google OAuth (PKCE)**; contas Google não cadastradas em `public.users` têm sessão encerrada imediatamente (`403`) com aviso de acesso restrito e botão para trocar de conta.
 - **Rail Lateral (`80px`, Light-only):**
-  - Topo: avatar circular com iniciais do usuário (`VR` por padrão / sincronizado via `/api/users`), tooltip com nome completo no hover e clique retornando à tela inicial limpa.
+  - Topo: medalhão circular com iniciais sincronizadas do **usuário autenticado**; clique abre popover de Conta com nome, e-mail, **Início** e **Sair**.
   - Rodapé: engrenagem `D6` de **Configurações** com tooltip no hover; clique abre `Configurações → Usuários` (`#configuracoes/usuarios`).
 - **Submódulo `Usuários`:**
-  - Listagem ao vivo do Supabase (`GET /api/users`) com contador dinâmico.
-  - Botão **Novo usuário** abrindo modal apenas com **Nome**, **Sobrenome** e **Email** (`POST /api/users`), validação de e-mail duplicado (`HTTP 409`).
-  - Ações discretas no hover de cada linha para **Editar** (`PATCH /api/users`) e **Excluir** (`DELETE /api/users?id=...`).
+  - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS, com bloqueio de auto-exclusão e de exclusão do último usuário cadastrado.
 
 ---
 
@@ -64,30 +70,23 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 
 > Registrar com transparência para que qualquer humano ou IA entenda os limites atuais antes de evoluir o sistema:
 
-1. **Sem Autenticação / Sessão de Login ainda (PRIORIDADE DE SEGURANÇA):**
-   - O sistema ainda não possui fluxo de login (Supabase Auth / OAuth).
-   - Por isso, as políticas RLS de `public.users` atualmente permitem `SELECT/INSERT/UPDATE/DELETE` para as roles `anon` e `authenticated` a fim de viabilizar o protótipo funcional.
-   - **Ação obrigatória futura:** assim que autenticação for implementada, restringir imediatamente as políticas RLS para usuários autenticados/autorizados e usar tokens de sessão reais.
-2. **Iniciais do Usuário no Topo vêm do Primeiro Registro:**
-   - Sem sessão autenticada, `syncTopUserInitials()` em [`app.js`](../app.js) lê o primeiro registro retornado por `/api/users` (`usersCache[0]`). Quando houver login, deve refletir o usuário autenticado na sessão.
-3. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
-   - Os domínios `*.vercel.app` mantêm proteção SSO (`all_except_custom_domains`). Já o domínio customizado `https://rev.revbox.com.br` está **público na internet** sem login da Vercel — o que reforça a prioridade do item 1 (autenticação própria).
-4. **Ausência de `favicon.ico`:**
+1. **Configuração do Google OAuth Provider no Painel do Supabase (AÇÃO MANUAL NECESSÁRIA):**
+   - Toda a arquitetura de código, RLS e validação de sessão está pronta, mas é necessário configurar no **Supabase Dashboard** (`Authentication → Providers → Google`) o `Client ID` e `Client Secret` do Google Cloud Console, definir `Site URL` como `https://rev.revbox.com.br` e desabilitar o provider `Email`.
+2. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
+   - Os domínios `*.vercel.app` mantêm proteção SSO (`all_except_custom_domains`). O domínio customizado `https://rev.revbox.com.br` é público na internet e protegido agora pelo **Auth Gate** do próprio REV.
+3. **Ausência de `favicon.ico`:**
    - O navegador gera um `404` inofensivo ao buscar `/favicon.ico`. Fácil de resolver adicionando um ícone SVG leve.
-5. **Stack Vanilla sem Bundler/Framework:**
+4. **Stack Vanilla sem Bundler/Framework:**
    - Hoje o frontend é HTML + CSS + JS vanilla servido direto na Vercel, ideal pela simplicidade e velocidade de deploy (~5s). Se surgirem múltiplos módulos complexos com estado compartilhado e rotas profundas, avaliar migração planejada (ex.: Vite ou Next.js).
-6. **Observabilidade de Custom Metrics:**
-   - `api/users.js` já emite `users.operations` e `users.duration_ms` via `@vercel/functions` (`4.0.0`); em plano Hobby a chamada funciona como *no-op* seguro sem quebrar o runtime (a consulta de métricas no painel requer Pro/Enterprise com Observability Plus).
-7. **Sem Confirmação de Exclusão em Usuários:**
-   - O botão de excluir na linha remove o registro diretamente via `DELETE /api/users?id=...`. Vale adicionar um diálogo simples de confirmação antes de escalar para uso em equipe.
-8. **Última Inspeção Visual Pós-Commit `eaaccba`:**
-   - O deploy `dpl_3Ju6vTjsipN4X3rjUzQH5frYd8Yx` concluiu em `READY` e foi validado sintaticamente (`node --check`), porém a captura visual final do commit `eaaccba` foi interrompida pelo encerramento da sessão — vale fazer um check visual rápido na abertura da próxima sessão se desejado.
+5. **Observabilidade de Custom Metrics:**
+   - `api/users.js` e `api/session.js` emitem métricas via `@vercel/functions` (`4.0.0`); em plano Hobby a chamada funciona como *no-op* seguro sem quebrar o runtime.
+6. **Sem Confirmação de Exclusão em Usuários:**
+   - O botão de excluir na linha remove o registro diretamente via `DELETE /api/users?id=...` (com proteção contra auto-exclusão e exclusão do último usuário). Vale adicionar um diálogo simples de confirmação antes de escalar para uso em equipe.
 
 ---
 
 ## 5. Próximos Passos Sugeridos
 
+- [ ] Concluir a configuração do **Google OAuth Provider** no Supabase Dashboard e testar o fluxo completo de login em `https://rev.revbox.com.br`.
 - [ ] Definir os próximos módulos de negócio que entrarão no rail lateral (ícones + tooltips + submódulos).
-- [ ] Adicionar autenticação (Supabase Auth / login por e-mail ou Google) e endurecer as políticas RLS de `public.users`.
-- [ ] Vincular o avatar de iniciais no topo ao usuário efetivamente autenticado (com menu de logout).
 - [ ] Adicionar confirmação antes de excluir um usuário e incluir `favicon` minimalista.
