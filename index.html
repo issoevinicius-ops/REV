@@ -10,8 +10,9 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./css/opportunities.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" integrity="sha384-YieCqqg9gQufX7+5HcFvCEg/n3KUEdl8/Jb+A6J0npf1mB740VayvwKjTrtCeUoy" crossorigin="anonymous"></script>
-  <script defer src="./app.js"></script>
+  <script type="module" src="./js/main.js"></script>
 </head>
 <body>
   <!-- =====================================================================
@@ -111,8 +112,32 @@
         </button>
       </div>
 
-      <!-- Spacer / Future Icon-Only Modules Area -->
-      <nav class="rail-nav" aria-label="Módulos"></nav>
+      <!-- Icon-Only Modules Area -->
+      <nav class="rail-nav" aria-label="Módulos">
+        <button
+          id="nav-opportunities"
+          class="rail-item is-active"
+          type="button"
+          aria-label="Oportunidades"
+          aria-current="page"
+        >
+          <svg
+            class="rail-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="7.5" width="18" height="13" rx="2.5" />
+            <path d="M8.5 7.5V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2" />
+            <path d="M3 12.5c2.8 1.1 5.8 1.65 9 1.65s6.2-.55 9-1.65" />
+          </svg>
+          <span class="rail-tooltip" role="tooltip">Oportunidades</span>
+        </button>
+      </nav>
 
       <!-- Bottom: Precision Settings Gear Only -->
       <div class="sidebar-footer">
@@ -169,8 +194,52 @@
         </div>
       </header>
 
-      <!-- Idle View (Before clicking Gear) -->
-      <section id="idle-view" class="idle-view" aria-label="Área inicial"></section>
+      <!-- Oportunidades Module (Default Post-Login View — Cards Grid, No Funnel) -->
+      <section id="opportunities-module" class="opportunities-module" aria-label="Módulo de Oportunidades">
+        <div class="opportunities-container">
+          <div class="opp-toolbar">
+            <div class="submodule-heading-group">
+              <h1 class="submodule-title">Oportunidades</h1>
+              <span id="opp-count-badge" class="count-pill">0</span>
+            </div>
+
+            <div class="opp-toolbar-actions">
+              <div class="opp-search-wrap">
+                <svg class="opp-search-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="7.25" cy="7.25" r="4.75" stroke="currentColor" stroke-width="1.4" />
+                  <path d="M10.9 10.9 13.75 13.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                </svg>
+                <input
+                  id="opp-search-input"
+                  class="opp-search-input"
+                  type="search"
+                  placeholder="Buscar nome, CNPJ, ID ou cidade..."
+                  aria-label="Filtrar oportunidades"
+                />
+                <button
+                  id="opp-search-clear-btn"
+                  class="opp-search-clear is-hidden"
+                  type="button"
+                  aria-label="Limpar busca"
+                >
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M4.25 4.25 11.75 11.75M11.75 4.25 4.25 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </button>
+              </div>
+
+              <button id="open-opp-capture-btn" class="btn-primary" type="button">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+                <span>Nova oportunidade</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="opp-cards-grid" class="opp-cards-grid"></div>
+        </div>
+      </section>
 
       <!-- Configurações Module -> Usuários Submodule -->
       <section id="settings-module" class="settings-module is-hidden" aria-label="Módulo de Configurações">
@@ -290,6 +359,111 @@
         </div>
       </form>
     </div>
+  </div>
+
+  <!-- =======================================================================
+       Nova Oportunidade Modal — Busca por ID ou CNPJ na planilha (1x por ID)
+       ======================================================================= -->
+  <div id="opp-capture-backdrop" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="opp-capture-title">
+    <div class="modal-sheet modal-sheet-capture">
+      <div class="modal-header">
+        <h2 id="opp-capture-title" class="modal-title">Nova oportunidade</h2>
+        <button id="close-opp-capture-btn" class="icon-close-btn" type="button" aria-label="Fechar">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="opp-lookup-form" class="lookup-form" novalidate>
+        <div class="lookup-input-row">
+          <div class="lookup-input-wrap">
+            <input
+              id="opp-lookup-input"
+              class="field-input"
+              type="text"
+              placeholder="Digite o ID da empresa ou CNPJ"
+              autocomplete="off"
+              aria-label="ID da empresa ou CNPJ"
+            />
+            <span id="opp-lookup-mode-pill" class="lookup-mode-pill is-hidden"></span>
+          </div>
+          <button id="opp-lookup-submit-btn" class="btn-primary" type="submit">Buscar</button>
+        </div>
+        <p class="lookup-helper">Um mesmo CNPJ pode retornar mais de uma conta (IDs diferentes).</p>
+      </form>
+
+      <div id="opp-lookup-results" class="lookup-results-area"></div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       Slide-over Drawer — Trabalho da Oportunidade (Sem estágios)
+       ======================================================================= -->
+  <div id="opp-drawer-backdrop" class="opp-drawer-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="opp-drawer-title">
+    <aside class="opp-drawer">
+      <header class="opp-drawer-header">
+        <div class="opp-drawer-header-top">
+          <span id="opp-drawer-plan" class="plan-pill is-hidden"></span>
+          <button id="close-opp-drawer-btn" class="icon-close-btn" type="button" aria-label="Fechar painel">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <h2 id="opp-drawer-title" class="opp-drawer-title"></h2>
+        <div id="opp-drawer-meta" class="opp-drawer-meta"></div>
+      </header>
+
+      <div class="opp-drawer-body">
+        <section class="drawer-section" aria-label="Contatos">
+          <h3 class="drawer-section-title">Contatos</h3>
+          <div id="opp-drawer-contacts" class="drawer-contacts-list"></div>
+        </section>
+
+        <section class="drawer-section" aria-label="Canais de venda e logística">
+          <h3 class="drawer-section-title">Operação</h3>
+          <div class="drawer-subgroup">
+            <span class="drawer-subgroup-label">Canais de venda</span>
+            <div id="opp-drawer-stores" class="drawer-chips-wrap"></div>
+          </div>
+          <div class="drawer-subgroup">
+            <span class="drawer-subgroup-label">Logística</span>
+            <div id="opp-drawer-logistics" class="drawer-chips-wrap"></div>
+          </div>
+        </section>
+
+        <section class="drawer-section" aria-label="Trabalho">
+          <h3 class="drawer-section-title">Trabalho</h3>
+          <form id="opp-drawer-form" class="drawer-work-form" novalidate>
+            <div class="field-group">
+              <label for="opp-drawer-owner" class="field-label">Responsável</label>
+              <select id="opp-drawer-owner" class="field-input drawer-select"></select>
+            </div>
+
+            <div class="field-group">
+              <label for="opp-drawer-notes" class="field-label">Notas</label>
+              <textarea
+                id="opp-drawer-notes"
+                class="field-input drawer-textarea"
+                maxlength="4000"
+                placeholder="Registre contexto, próximos passos ou observações sobre esta empresa..."
+              ></textarea>
+            </div>
+          </form>
+          <p id="opp-drawer-origin" class="drawer-origin-note"></p>
+        </section>
+      </div>
+
+      <footer class="opp-drawer-footer">
+        <span id="opp-drawer-status" class="drawer-status-text" aria-live="polite"></span>
+        <div class="opp-drawer-footer-actions">
+          <button id="opp-drawer-cancel-btn" class="btn-secondary" type="button">Fechar</button>
+          <button id="opp-drawer-save-btn" class="btn-primary" type="submit" form="opp-drawer-form">Salvar</button>
+        </div>
+      </footer>
+    </aside>
   </div>
 </body>
 </html>

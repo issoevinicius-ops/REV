@@ -22,6 +22,10 @@ Aplicação web SaaS construída com estética refinada inspirada nas diretrizes
   - Topbar com wordmark **`Rev`** à esquerda e e-mail do usuário autenticado + botão **`Sair`** à direita.
   - Topo do rail com **iniciais do usuário autenticado** em medalhão circular tonal (1 clique retorna à Home, tooltip com nome completo no hover).
   - Rodapé limpo contendo somente o ícone de **Configurações** (engrenagem geométrica `D6` de 6 dentes com micro-rotação mecânica de `30°`/`60°`), sem retração e sem alternador de tema.
+- **Módulo `Oportunidades` (`#oportunidades` — tela padrão pós-login):**
+  - Grid responsivo de cartões (sem estágios/Kanban) traduzindo e humanizando os 12 campos da planilha corporativa (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
+  - Modal **Nova oportunidade** com consulta sob demanda na planilha por ID ou CNPJ via ponte Google Apps Script (`/api/opportunities/lookup`), trava única estritamente por `empresa_id` e suporte a múltiplos resultados por CNPJ.
+  - Slide-over Drawer lateral para editar **Responsável** e **Notas** e acionar contatos em 1 clique.
 - **Módulo `Configurações → Usuários`:**
   - Clicar na engrenagem abre a visão de **Usuários** conectada ao Supabase via `/api/users` (protegida por JWT + RLS).
   - CRUD completo (listar, criar, editar e excluir) com formulário estritamente enxuto de **3 campos**: **Nome**, **Sobrenome** e **Email**, e proteção contra auto-exclusão ou exclusão do último usuário.
@@ -32,31 +36,43 @@ Aplicação web SaaS construída com estética refinada inspirada nas diretrizes
 
 ```text
 REV/
-├── index.html                                    # Auth Gate (Email OTP), shell rail 80px, topbar e modal Usuários
-├── styles.css                                    # Design System Apple HIG × Google Material 3 (Light-only)
-├── app.js                                        # Auth OTP + SWR config cache, navegação e CRUD autenticado
+├── index.html                                         # Auth Gate (Email OTP), rail 80px, Oportunidades, Usuários, Modal e Drawer
+├── styles.css                                         # Design System Apple HIG × Google Material 3 (Light-only)
+├── css/
+│   └── opportunities.css                              # Estilos do módulo Oportunidades (cartões, modal de busca, drawer)
+├── js/
+│   ├── main.js                                        # Entrypoint ES Module (auth, roteamento #oportunidades / #configuracoes/usuarios)
+│   ├── core/                                          # auth.js, api.js, dom.js
+│   └── modules/
+│       ├── users/users.view.js                        # Submódulo Configurações → Usuários
+│       └── opportunities/                             # dictionary.js, opportunities.api.js, opportunities.view.js, capture.modal.js, opportunity.drawer.js
 ├── api/
 │   ├── _lib/
-│   │   └── auth.js                               # Helper Zero-Trust (fast-fail JWT + GoTrue + PostgREST paralelo)
+│   │   ├── auth.js                                    # Helper Zero-Trust (fast-fail JWT + GoTrue + PostgREST paralelo)
+│   │   └── sheets.js                                  # Cliente server-side para a ponte Google Apps Script
 │   ├── auth/
-│   │   └── send-otp.js                           # Disparo de OTP restrito à allowlist public.users
-│   ├── auth-config.js                            # Configuração pública do Supabase (SWR)
-│   ├── session.js                                # Validação de sessão (+ ?include=users opt-in)
-│   └── users.js                                  # Vercel Function CRUD /api/users + Custom Metrics
+│   │   └── send-otp.js                                # Disparo de OTP restrito à allowlist public.users
+│   ├── opportunities/
+│   │   ├── index.js                                   # GET, POST (re-validação no Sheets + 1x por ID), PATCH
+│   │   └── lookup.js                                  # GET ?q=<id|cnpj> sob demanda na planilha
+│   ├── auth-config.js                                 # Configuração pública do Supabase (SWR)
+│   ├── session.js                                     # Validação de sessão (+ ?include=users)
+│   └── users.js                                       # Vercel Function CRUD /api/users + Custom Metrics
 ├── supabase/
 │   └── migrations/
-│       ├── 20261213170731_create_users_table.sql # Tabela inicial public.users
-│       ├── 20261214160405_harden_users_rls.sql   # Revogação de anon e RLS via schema private
-│       └── 20261214161704_enable_email_otp_rls.sql # Suporte a Email OTP e Google OAuth no RLS
+│       ├── 20261213170731_create_users_table.sql      # Tabela inicial public.users
+│       ├── 20261214160405_harden_users_rls.sql        # Revogação de anon e RLS via schema private
+│       ├── 20261214161704_enable_email_otp_rls.sql    # Suporte a Email OTP e Google OAuth no RLS
+│       └── 20261214194330_create_opportunities_table.sql # Tabela public.opportunities (1x por empresa_id, sem estágios, RLS)
 ├── docs/
-│   ├── ARCHITECTURE.md                           # Arquitetura, contratos de API, schema e segurança
-│   └── PROJECT_STATE.md                          # Estado vivo, evoluções, limitações e roadmap
-├── AGENTS.md                                     # Diretrizes para agentes de IA e contrato de trabalho
-├── CLAUDE.md                                     # Ponteiro para AGENTS.md
-├── .env.example                                  # Nomes das variáveis de ambiente (sem valores/segredos)
-├── package.json                                  # Dependências de runtime (@vercel/functions)
-├── package-lock.json                             # Lockfile pinado
-└── vercel.json                                   # Pin de região gru1 + Security Headers (CSP, X-Frame-Options)
+│   ├── ARCHITECTURE.md                                # Arquitetura, contratos de API, schema e segurança
+│   └── PROJECT_STATE.md                               # Estado vivo, evoluções, limitações e roadmap
+├── AGENTS.md                                          # Diretrizes para agentes de IA e contrato de trabalho
+├── CLAUDE.md                                          # Ponteiro para AGENTS.md
+├── .env.example                                       # Nomes das variáveis de ambiente (sem valores/segredos)
+├── package.json                                       # Dependências de runtime (@vercel/functions)
+├── package-lock.json                                  # Lockfile pinado
+└── vercel.json                                        # Pin de região gru1 + Security Headers (CSP, X-Frame-Options)
 ```
 
 ---

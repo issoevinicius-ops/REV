@@ -25,22 +25,18 @@ flowchart LR
 
 ---
 
-## 2. Camada de Frontend
+## 2. Camada de Frontend (Vanilla ES Modules)
 
-Arquivos na raiz do repositório:
+Arquivos principais:
 
 | Arquivo | Responsabilidade |
 |---|---|
-| [`index.html`](../index.html) | Auth Gate (Email → OTP 6–8 dígitos), shell com rail lateral fixo (`80px`), topbar (`Rev` à esquerda + e-mail/Sair à direita), visão de `Configurações → Usuários` e modal de 3 campos (`Nome`, `Sobrenome`, `Email`). |
-| [`styles.css`](../styles.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate `380×412px` com animação GPU no wordmark `Rev`, micro-interações spring e tooltips flutuantes no hover). |
-| [`app.js`](../app.js) | Fluxo Auth Gate (`checking` → `unauthenticated` → `otp_sent` → `authenticated` / `unauthorized`), cache SWR de `/api/auth-config` em `localStorage`, roteamento por hash (`#configuracoes/usuarios`), escape seguro contra XSS (`escapeHtml`) e CRUD autenticado contra `/api/users`. |
-
-### Padrões de Interface & Iconografia
-- **Rail Fixo (`80px`):** `padding: 16px 10px`, sem retração.
-  - **Topo:** medalhão circular (`36×36px`, gradiente porcelana-cobalto `#FFFFFF → #EBF2FE`, texto `#174EA6`) exibindo as iniciais do usuário autenticado + tooltip com nome completo no hover + retorno à Home com 1 clique.
-  - **Rodapé:** botão de **Configurações** (`40×40px`, `border-radius: 11px`) com engrenagem geométrica `D6` (`viewBox="0 0 24 24"`, 6 dentes simétricos, círculo interno `r="3"`, `stroke-width="1.75"`) e rotação mecânica de `30°` no hover / `60°` ativa.
-- **Topbar (`48px`):** wordmark **`Rev`** fixo à esquerda e e-mail do usuário autenticado + botão **`Sair`** à direita.
-- **Acessibilidade e Semântica:** `role="dialog"`, `aria-modal="true"`, `role="tooltip"`, fechamento do modal por `Escape`, suporte a `prefers-reduced-motion: reduce`.
+| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar (`Rev` + e-mail/Sair), módulo **Oportunidades** (padrão pós-login), módulo `Configurações → Usuários`, modal de captura 1× e Slide-over Drawer. |
+| [`styles.css`](../styles.css) + [`css/opportunities.css`](../css/opportunities.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, grid de cartões de Oportunidades, modal de lookup e Slide-over Drawer). |
+| [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, roteamento por hash (`#oportunidades` padrão pós-login e `#configuracoes/usuarios`) e módulos. |
+| [`js/core/`](../js/core/) | `auth.js` (Auth Gate + SWR config), `api.js` (`apiFetch` com Bearer JWT) e `dom.js` (`escapeHtml`, `getInitials`, `copyToClipboard`). |
+| [`js/modules/users/users.view.js`](../js/modules/users/users.view.js) | Submódulo `Configurações → Usuários` (CRUD autenticado de 3 campos). |
+| [`js/modules/opportunities/`](../js/modules/opportunities/) | `dictionary.js` (humanização dos 12 campos brutos do Sheets + deduplicação de contatos), `opportunities.api.js`, `opportunities.view.js` (grid de cartões sem estágios), `capture.modal.js` (busca por ID/CNPJ com múltiplos resultados) e `opportunity.drawer.js` (painel lateral de trabalho). |
 
 ---
 
@@ -52,26 +48,24 @@ Todos os endpoints executam em **Node.js Web Fetch Handler** na região `gru1` (
 
 | Rota | Método | Autenticação | Responsabilidade |
 |---|---|---|---|
-| [`api/auth-config.js`](../api/auth-config.js) | `GET` | Pública | Retorna `{ supabaseUrl, supabaseKey }` (chaves públicas) com `Cache-Control: public, max-age=300, stale-while-revalidate=86400`. |
-| [`api/auth/send-otp.js`](../api/auth/send-otp.js) | `POST` | Pública (Allowlist server-side) | Verifica `public.users` via `SUPABASE_SECRET_KEY`; só dispara OTP no GoTrue se o e-mail existir, retornando `200 { ok: true }` neutro (anti-enumeração). |
-| [`api/session.js`](../api/session.js) | `GET` | `Bearer <JWT>` | Valida sessão via `authenticateRequest()` e retorna `{ user }` (ou `{ user, users }` quando `?include=users` no boot de `#configuracoes/usuarios`), com `Cache-Control: no-store`. |
+| [`api/auth-config.js`](../api/auth-config.js) | `GET` | Pública | Retorna `{ supabaseUrl, supabaseKey }` com `Cache-Control: public, max-age=300, stale-while-revalidate=86400`. |
+| [`api/auth/send-otp.js`](../api/auth/send-otp.js) | `POST` | Pública (Allowlist server-side) | Verifica `public.users` via `SUPABASE_SECRET_KEY`; só dispara OTP no GoTrue se o e-mail existir, retornando `200 { ok: true }` neutro. |
+| [`api/session.js`](../api/session.js) | `GET` | `Bearer <JWT>` | Valida sessão via `authenticateRequest()` e retorna `{ user }` (ou `{ user, users }` quando `?include=users`), com `Cache-Control: no-store`. |
 | [`api/users.js`](../api/users.js) | `GET/POST/PATCH/DELETE` | `Bearer <JWT>` | CRUD de `public.users` sob o JWT do usuário + RLS (`Cache-Control: no-store`). |
+| [`api/opportunities/lookup.js`](../api/opportunities/lookup.js) | `GET` | `Bearer <JWT>` | Consulta sob demanda na planilha via ponte Google Apps Script (`api/_lib/sheets.js`) por ID ou CNPJ + marca `already_imported` contra `public.opportunities`. |
+| [`api/opportunities/index.js`](../api/opportunities/index.js) | `GET/POST/PATCH` | `Bearer <JWT>` | Lista oportunidades, cria 1× (re-consultando a planilha no servidor antes de gravar) e atualiza `notes` / `owner_user_id`. |
 
-### Helper Compartilhado (`api/_lib/auth.js`)
-`authenticateRequest(request)` executa:
-1. **Fast-fail local:** descarta tokens ausentes, malformados ou com `exp` expirado (`401`) antes de acionar o Supabase.
-2. **Validação paralela (`Promise.all`):** consulta `GET /auth/v1/user` (GoTrue) e `GET /rest/v1/users` (PostgREST sob RLS) usando o mesmo `Bearer <JWT>`.
-3. **Ordem estrita de checagem:** valida primeiro `authRes.ok` (`401`), `!is_anonymous`, provider `email` ou `google` verificado (`app_metadata`) e `email_confirmed_at` (`403`), e só então confirma presença na allowlist `public.users` (`403`).
-
-### Resolução de Variáveis de Ambiente
-- `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (com fallbacks `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_*` e `VITE_*`) em `getSupabaseConfig()`.
-- `SUPABASE_SECRET_KEY` (fallback `SUPABASE_SERVICE_ROLE_KEY`) exclusivamente em `api/auth/send-otp.js`.
+### Helpers Compartilhados
+- [`api/_lib/auth.js`](../api/_lib/auth.js): fast-fail local de JWT + `Promise.all` em GoTrue (`/auth/v1/user`) e PostgREST (`/rest/v1/users`) com checagem estrita de sessão e allowlist.
+- [`api/_lib/sheets.js`](../api/_lib/sheets.js): cliente server-side para a ponte Google Apps Script Web App (`SHEETS_LOOKUP_URL` + `SHEETS_LOOKUP_SECRET`), com `POST`, `redirect: 'follow'`, timeout de 12s e normalização de `empresa_id_digits` / `empresa_cnpj_digits`.
 
 ### Telemetria (Vercel Custom Metrics)
 Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../package.json)):
-- `users.operations` e `users.duration_ms` em [`api/users.js`](../api/users.js)
-- `auth.session` e `auth.session_duration_ms` em [`api/session.js`](../api/session.js)
-- `auth.send_otp` e `auth.send_otp_duration_ms` em [`api/auth/send-otp.js`](../api/auth/send-otp.js)
+- `users.operations` / `users.duration_ms`
+- `auth.session` / `auth.session_duration_ms`
+- `auth.send_otp` / `auth.send_otp_duration_ms`
+- `opportunities.lookup` / `opportunities.lookup_duration_ms`
+- `opportunities.operations` / `opportunities.duration_ms`
 
 ---
 
@@ -80,19 +74,14 @@ Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../pa
 Banco gerenciado no projeto **`REV`** (`sa-east-1`, PostgreSQL `17.12`), com histórico de migrations espelhado em [`supabase/migrations/`](../supabase/migrations/).
 
 ### Tabela `public.users`
-Definida em [`20261213170731_create_users_table.sql`](../supabase/migrations/20261213170731_create_users_table.sql):
+Definida em [`20261213170731_create_users_table.sql`](../supabase/migrations/20261213170731_create_users_table.sql) e endurecida por [`20261214160405_harden_users_rls.sql`](../supabase/migrations/20261214160405_harden_users_rls.sql) e [`20261214161704_enable_email_otp_rls.sql`](../supabase/migrations/20261214161704_enable_email_otp_rls.sql).
 
-| Coluna | Tipo | Restrições |
-|---|---|---|
-| `id` | `bigint` | `generated always as identity primary key` |
-| `first_name` | `text` | `not null`, `char_length(btrim(first_name)) > 0` |
-| `last_name` | `text` | `not null`, `char_length(btrim(last_name)) > 0` |
-| `email` | `text` | `not null`, `position('@' in btrim(email)) > 1`, índice único case-insensitive `users_email_lower_idx` em `lower(btrim(email))` |
-| `created_at` | `timestamptz` | `not null default now()` |
-
-### Segurança de Banco (RLS)
-- **RLS habilitado** (`alter table public.users enable row level security`).
-- **Princípio do menor privilégio (`20261214160405_harden_users_rls.sql` + `20261214161704_enable_email_otp_rls.sql`):** acesso de `anon` e `PUBLIC` totalmente revogado. Apenas `authenticated` tem acesso, validado por funções `SECURITY DEFINER` no schema `private` (`private.verified_auth_email()`, `private.is_registered_user()`, `private.users_count()`), garantindo que somente contas com e-mail verificado (`email` OTP ou `google`) e previamente cadastradas em `public.users` possam ler ou gerenciar registros (com bloqueio de auto-exclusão e exclusão do último usuário).
+### Tabela `public.opportunities`
+Definida em [`20261214194330_create_opportunities_table.sql`](../supabase/migrations/20261214194330_create_opportunities_table.sql):
+- **Sem carga da base completa** (armazena apenas empresas puxadas pelo usuário) e **sem coluna de estágio/funil**.
+- **Unicidade estrita por `empresa_id_digits`** (`UNIQUE`), permitindo múltiplos IDs sob um mesmo CNPJ.
+- Snapshot das 12 colunas originais da planilha + `notes` (`<= 4000`), `owner_user_id`, `created_by_user_id`, `source_row_number`, `created_at` e `updated_at` (trigger `private.set_updated_at()`).
+- **RLS Zero-Trust:** `anon` e `PUBLIC` revogados; `authenticated` limitado a `SELECT`, `INSERT` e `UPDATE` validados por `(select private.is_registered_user())`.
 
 ---
 

@@ -15,8 +15,8 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
 | **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_44PJwmd28hRBWAgNge3HpyE1k3xh` · commit `37071fa`) |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
-| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 1 tabela (`public.users`) |
-| **Integração Env** | 9 variáveis de ambiente (`SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`, `VITE_SUPABASE_*`) | `production`, `preview`, `development` | Configuradas na Vercel (encrypted) |
+| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 2 tabelas (`public.users`, `public.opportunities`) |
+| **Integração Env** | Variáveis Supabase + ponte sob demanda do Google Sheets (`SHEETS_LOOKUP_URL`, `SHEETS_LOOKUP_SECRET`) | `production`, `preview`, `development` | Supabase ativo · Sheets pendente de ativação do Apps Script |
 
 ---
 
@@ -47,53 +47,50 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
    - DNS propagado, domínio verificado na Vercel (`misconfigured: false`) e certificado SSL/TLS ativo (`HTTP/2 200`).
 8. **Autenticação por Código no E-mail (OTP 6 dígitos) + Endurecimento RLS Zero-Trust (2026-12-14):**
    - Aplicadas migrations `20261214160405_harden_users_rls` e `20261214161704_enable_email_otp_rls` revogando todos os privilégios de `anon`/`PUBLIC` e restringindo `public.users` via funções `SECURITY DEFINER` no schema `private` (`private.verified_auth_email()`, `private.is_registered_user()`, `private.users_count()`), com `0` alertas nos advisors de segurança.
-   - Implementada verificação Zero-Trust de JWT e disparo protegido de OTP no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/auth/send-otp.js`](../api/auth/send-otp.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)): OTP só é disparado se o e-mail existir em `public.users` (anti-enumeração com `200 { ok: true }`), e sessões são validadas no GoTrue (`/auth/v1/user`) + allowlist sob JWT do usuário.
-   - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos (**E-mail → Código de 6–8 dígitos**, card `380×412px`, controles `44px`, wordmark `Rev` animado a `28px`, sem subtítulo), topbar com **`Rev`** + e-mail/Sair, e retorno à Home com 1 clique no medalhão de iniciais.
-   - Adicionados Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) em [`vercel.json`](../vercel.json), hash SRI no SDK `@supabase/supabase-js` e auditoria independente aprovada por subagente Auditor de Segurança (`0` CRITICAL/HIGH/MEDIUM).
-9. **Otimização de Latência de Boot Zero-Trust (2026-12-14):**
-   - Paralelizadas as chamadas GoTrue + PostgREST via `Promise.all` com fast-fail local de JWT malformado/expirado em [`api/_lib/auth.js`](../api/_lib/auth.js).
-   - Adicionado opt-in `?include=users` em [`api/session.js`](../api/session.js) para eliminar a segunda ida a `/api/users` no carregamento de `#configuracoes/usuarios`, atualização local de cache após `POST`/`PATCH`, cache SWR de `/api/auth-config` em `localStorage` e `<script defer>` + `preconnect` no `<head>` de [`index.html`](../index.html).
-   - Auditado e aprovado pelo subagente Auditor de Segurança (`PASS` em todos os itens Zero-Trust).
+   - Implementada verificação Zero-Trust de JWT e disparo protegido de OTP no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/auth/send-otp.js`](../api/auth/send-otp.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)).
+   - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos, topbar com **`Rev`** + e-mail/Sair, Security Headers em [`vercel.json`](../vercel.json) e SRI no SDK `@supabase/supabase-js`.
+9. **Otimização de Latência de Boot Zero-Trust (`37071fa`, 2026-12-14):**
+   - Paralelizadas as chamadas GoTrue + PostgREST via `Promise.all` com fast-fail local de JWT em [`api/_lib/auth.js`](../api/_lib/auth.js), `?include=users` em [`api/session.js`](../api/session.js) e cache SWR de `/api/auth-config`.
+10. **Módulo `Oportunidades` + Modularização ES Modules (2026-12-14):**
+    - Aplicada migration `20261214194330_create_opportunities_table` criando `public.opportunities` com trava única estritamente por `empresa_id_digits` (`UNIQUE`), sem estágios/funil, sem carga da base de 188k linhas no Supabase, e RLS Zero-Trust reaproveitando `private.is_registered_user()` (`0` alertas em tabelas/RLS).
+    - Criados [`api/_lib/sheets.js`](../api/_lib/sheets.js), [`api/opportunities/lookup.js`](../api/opportunities/lookup.js) (`GET /api/opportunities/lookup?q=...`) e [`api/opportunities/index.js`](../api/opportunities/index.js) (`GET`, `POST` com re-validação autoritativa no Sheets, `PATCH` de `notes`/`owner_user_id`) com telemetria `@vercel/functions`.
+    - Modularizado `app.js` em ES Modules nativos (`js/main.js`, `js/core/*`, `js/modules/users/*`, `js/modules/opportunities/*`) + [`css/opportunities.css`](../css/opportunities.css), com entrada padrão pós-login em `#oportunidades`, grid de cartões humanizados (sem funil/Kanban), modal "Nova oportunidade" com suporte a múltiplos IDs por CNPJ e Slide-over Drawer de trabalho (contatos deduplicados, WhatsApp/copiar, canais/logística, responsável e notas).
 
 ---
 
 ## 3. O que Está Ativo e Funcionando
 
-- **Auth Gate (Email OTP + Allowlist):**
-  - Acesso bloqueado por padrão (`checking` → `unauthenticated` → `otp_sent` → `authenticated` ou `unauthorized`).
-  - Disparo de código OTP protegido no servidor (`/api/auth/send-otp`): só envia e-mail para endereços cadastrados em `public.users` (evitando gasto de cota SMTP e contas órfãs), mantendo resposta neutra anti-enumeração.
+- **Auth Gate (Email OTP + Allowlist):** acesso bloqueado por padrão; após autenticar, abre diretamente em **`#oportunidades`**.
 - **Topbar & Rail Lateral (`80px`, Light-only):**
-  - Topbar esquerda: wordmark permanente **Rev** (sem breadcrumb de título); direita: e-mail do usuário autenticado + botão **Sair**.
-  - Rail topo: medalhão circular com iniciais sincronizadas do **usuário autenticado**; clique retorna à tela inicial com 1 clique (tooltip com nome completo no hover).
-  - Rail rodapé: engrenagem `D6` de **Configurações** com tooltip no hover; clique abre `Configurações → Usuários` (`#configuracoes/usuarios`).
-- **Submódulo `Usuários`:**
-  - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS, com bloqueio de auto-exclusão e de exclusão do último usuário cadastrado.
+  - Rail topo: medalhão circular com iniciais do usuário autenticado (clique retorna para **Oportunidades**).
+  - Rail centro: ícone geométrico de **Oportunidades** com tooltip no hover.
+  - Rail rodapé: engrenagem `D6` de **Configurações** (`#configuracoes/usuarios`).
+- **Módulo `Oportunidades` (`#oportunidades`):**
+  - Grid responsivo de cartões (sem estágios/Kanban) com humanização dos 12 campos da planilha (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
+  - Modal **Nova oportunidade** (busca sob demanda por ID ou CNPJ na planilha via ponte Google Apps Script, trava 1× por `empresa_id`, suporte a múltiplos resultados por CNPJ).
+  - Slide-over Drawer lateral para editar **Responsável** e **Notas** e acionar contatos em 1 clique.
+- **Submódulo `Configurações → Usuários` (`#configuracoes/usuarios`):**
+  - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS.
 
 ---
 
 ## 4. Limitações Conhecidas & Débitos Técnicos
 
-> Registrar com transparência para que qualquer humano ou IA entenda os limites atuais antes de evoluir o sistema:
-
-1. **SMTP Customizado & `SUPABASE_SECRET_KEY` Configurados:**
-   - `SUPABASE_SECRET_KEY` configurada na Vercel para que `/api/auth/send-otp` valide a allowlist antes de disparar e-mails.
-   - SMTP customizado da Hostinger ativo no **Supabase Dashboard** (`Authentication → Notifications → SMTP Settings`), removendo o limite de 2–4 e-mails/hora do SMTP padrão.
-   - Google OAuth permanece suportado no backend/RLS para ativação futura quando desejado.
-2. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
-   - Os domínios `*.vercel.app` mantêm proteção SSO (`all_except_custom_domains`). O domínio customizado `https://rev.revbox.com.br` é público na internet e protegido agora pelo **Auth Gate** do próprio Rev.
-3. **Ausência de `favicon.ico`:**
-   - O navegador gera um `404` inofensivo ao buscar `/favicon.ico`. Fácil de resolver adicionando um ícone SVG leve.
-4. **Stack Vanilla sem Bundler/Framework:**
-   - Hoje o frontend é HTML + CSS + JS vanilla servido direto na Vercel, ideal pela simplicidade e velocidade de deploy (~5s). Se surgirem múltiplos módulos complexos com estado compartilhado e rotas profundas, avaliar migração planejada (ex.: Vite ou Next.js).
-5. **Observabilidade de Custom Metrics:**
-   - `api/users.js`, `api/session.js` e `api/auth/send-otp.js` emitem métricas via `@vercel/functions` (`4.0.0`); em plano Hobby a chamada funciona como *no-op* seguro sem quebrar o runtime.
-6. **Sem Confirmação de Exclusão em Usuários:**
-   - O botão de excluir na linha remove o registro diretamente via `DELETE /api/users?id=...` (com proteção contra auto-exclusão e exclusão do último usuário). Vale adicionar um diálogo simples de confirmação antes de escalar para uso em equipe.
+1. **Ativação da Ponte Google Apps Script (`SHEETS_LOOKUP_URL` / `SHEETS_LOOKUP_SECRET`):**
+   - O backend e o frontend de Oportunidades já estão publicados e operacionais; falta apenas publicar o Web App do Apps Script na planilha corporativa e cadastrar `SHEETS_LOOKUP_URL` e `SHEETS_LOOKUP_SECRET` nas variáveis de ambiente da Vercel para habilitar a busca sob demanda nas 188.294 linhas.
+2. **SMTP Customizado & `SUPABASE_SECRET_KEY` Configurados:**
+   - `SUPABASE_SECRET_KEY` configurada na Vercel e SMTP customizado da Hostinger ativo no Supabase.
+3. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
+   - Os domínios `*.vercel.app` mantêm proteção SSO; `https://rev.revbox.com.br` é público e protegido pelo Auth Gate do Rev.
+4. **Ausência de `favicon.ico`:**
+   - Gera `404` inofensivo no navegador; fácil de resolver com SVG leve.
+5. **Sem Confirmação de Exclusão em Usuários:**
+   - Vale adicionar confirmação simples antes de escalar para equipe maior.
 
 ---
 
 ## 5. Próximos Passos Sugeridos
 
-- [ ] Definir os próximos módulos de negócio que entrarão no rail lateral (ícones + tooltips + submódulos).
+- [ ] Publicar o Google Apps Script na planilha e adicionar `SHEETS_LOOKUP_URL` + `SHEETS_LOOKUP_SECRET` na Vercel para testar a busca e captura 1× ponta a ponta em `https://rev.revbox.com.br`.
 - [ ] (Opcional/Futuro) Ativar **Google OAuth** no Supabase Dashboard quando quiser oferecer login social além do código por e-mail.
 - [ ] Adicionar confirmação antes de excluir um usuário e incluir `favicon` minimalista.
