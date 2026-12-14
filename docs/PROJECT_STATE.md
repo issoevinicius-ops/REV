@@ -13,10 +13,10 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 | Camada | Recurso | Região / Stack | Status |
 |---|---|---|---|
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
-| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_44PJwmd28hRBWAgNge3HpyE1k3xh` · commit `37071fa`) |
+| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (produção ativa com Google Sheets API v4) |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
 | **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 2 tabelas (`public.users`, `public.opportunities`) |
-| **Integração Env** | Variáveis Supabase + Google Sheets API v4 (`GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`) | `production`, `preview`, `development` | Supabase ativo · Service Account pendente de credencial na Vercel |
+| **Integração Env** | Variáveis Supabase + Google Sheets API v4 (`GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`) | `production`, `preview`, `development` | **Configuradas na Vercel (encrypted) e Validadas** |
 
 ---
 
