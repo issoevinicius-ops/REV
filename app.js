@@ -538,20 +538,15 @@
   }
 
   async function sendOtpCode(email) {
-    if (!supabaseClient) return;
-
-    const { error } = await supabaseClient.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: true,
-      },
+    const res = await fetch('/api/auth/send-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
     });
 
-    if (error) {
-      const rateLimited = error.status === 429 || /rate|limit/i.test(error.message || '');
-      const msg = rateLimited
-        ? 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.'
-        : 'Não foi possível enviar o código. Tente novamente.';
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = payload.error || 'Não foi possível enviar o código. Tente novamente.';
       setAuthState(authState === 'otp_sent' ? 'otp_sent' : 'unauthorized', msg);
       return;
     }
@@ -623,7 +618,10 @@
     btnResendOtp.textContent = 'Reenviando…';
     try {
       await sendOtpCode(pendingOtpEmail);
+    } catch {
+      setAuthState('otp_sent', 'Não foi possível reenviar o código. Tente novamente.');
     } finally {
+      btnResendOtp.disabled = false;
       btnResendOtp.textContent = 'Reenviar código';
     }
   });

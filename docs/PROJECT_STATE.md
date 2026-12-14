@@ -47,7 +47,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
    - DNS propagado, domínio verificado na Vercel (`misconfigured: false`) e certificado SSL/TLS ativo (`HTTP/2 200`).
 8. **Autenticação por Código no E-mail (OTP 6 dígitos) + Endurecimento RLS Zero-Trust (2026-12-14):**
    - Aplicadas migrations `20261214160405_harden_users_rls` e `20261214161704_enable_email_otp_rls` revogando todos os privilégios de `anon`/`PUBLIC` e restringindo `public.users` via funções `SECURITY DEFINER` no schema `private` (`private.verified_auth_email()`, `private.is_registered_user()`, `private.users_count()`), com `0` alertas nos advisors de segurança.
-   - Implementada verificação Zero-Trust de JWT no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)), validando assinatura no GoTrue (`/auth/v1/user`), provider `email` (OTP) ou `google` com e-mail verificado, e allowlist em `public.users` sob o JWT do usuário.
+   - Implementada verificação Zero-Trust de JWT e disparo protegido de OTP no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/auth/send-otp.js`](../api/auth/send-otp.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)): OTP só é disparado se o e-mail existir em `public.users` (anti-enumeração com `200 { ok: true }`), e sessões são validadas no GoTrue (`/auth/v1/user`) + allowlist sob JWT do usuário.
    - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos (**E-mail → Código de 6 dígitos**) + Popover de Conta/Logout no medalhão de iniciais do topo.
    - Adicionados Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) em [`vercel.json`](../vercel.json), hash SRI no SDK `@supabase/supabase-js` e auditoria independente aprovada por subagente Auditor de Segurança (`0` CRITICAL/HIGH/MEDIUM).
 
@@ -57,7 +57,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 
 - **Auth Gate (Email OTP + Allowlist):**
   - Acesso bloqueado por padrão (`checking` → `unauthenticated` → `otp_sent` → `authenticated` ou `unauthorized`).
-  - Login por código OTP de 6 dígitos enviado via Supabase Auth; contas não cadastradas em `public.users` têm sessão encerrada imediatamente (`403`) com aviso de acesso restrito.
+  - Disparo de código OTP protegido no servidor (`/api/auth/send-otp`): só envia e-mail para endereços cadastrados em `public.users` (evitando gasto de cota SMTP e contas órfãs), mantendo resposta neutra anti-enumeração.
 - **Rail Lateral (`80px`, Light-only):**
   - Topo: medalhão circular com iniciais sincronizadas do **usuário autenticado**; clique abre popover de Conta com nome, e-mail, **Início** e **Sair**.
   - Rodapé: engrenagem `D6` de **Configurações** com tooltip no hover; clique abre `Configurações → Usuários` (`#configuracoes/usuarios`).
@@ -70,9 +70,9 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 
 > Registrar com transparência para que qualquer humano ou IA entenda os limites atuais antes de evoluir o sistema:
 
-1. **Configuração de Email OTP / SMTP no Painel do Supabase:**
-   - Garantir no **Supabase Dashboard** (`Authentication → Providers → Email`) que o provider **Email** está ativo, o template de e-mail envia o código `{{ .Token }}` (6 dígitos) e `Site URL` está como `https://rev.revbox.com.br`.
-   - O SMTP padrão embutido do Supabase tem limite baixo (~2 a 4 e-mails/hora); para uso em equipe, configurar SMTP próprio (ex.: Hostinger ou Resend).
+1. **Configuração de SMTP + `SUPABASE_SECRET_KEY` na Vercel:**
+   - Para `/api/auth/send-otp` consultar a allowlist antes de disparar e-mails, é necessário adicionar `SUPABASE_SECRET_KEY` (ou `SUPABASE_SERVICE_ROLE_KEY`) nas Environment Variables do projeto `rev` na Vercel.
+   - Configurar SMTP próprio no **Supabase Dashboard** (`Authentication → Notifications → SMTP Settings`) para remover o limite de ~2–4 e-mails/hora do SMTP padrão, e garantir `Site URL` = `https://rev.revbox.com.br` + template com `{{ .Token }}`.
    - Google OAuth permanece suportado no backend/RLS para ativação futura quando desejado.
 2. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
    - Os domínios `*.vercel.app` mantêm proteção SSO (`all_except_custom_domains`). O domínio customizado `https://rev.revbox.com.br` é público na internet e protegido agora pelo **Auth Gate** do próprio REV.
