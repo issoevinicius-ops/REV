@@ -50,6 +50,10 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
    - Implementada verificação Zero-Trust de JWT e disparo protegido de OTP no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/auth/send-otp.js`](../api/auth/send-otp.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)): OTP só é disparado se o e-mail existir em `public.users` (anti-enumeração com `200 { ok: true }`), e sessões são validadas no GoTrue (`/auth/v1/user`) + allowlist sob JWT do usuário.
    - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos (**E-mail → Código de 6–8 dígitos**, card `380×412px`, controles `44px`, wordmark `Rev` a `28px`) + Popover de Conta/Logout no medalhão de iniciais do topo.
    - Adicionados Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) em [`vercel.json`](../vercel.json), hash SRI no SDK `@supabase/supabase-js` e auditoria independente aprovada por subagente Auditor de Segurança (`0` CRITICAL/HIGH/MEDIUM).
+9. **Otimização de Latência de Boot Zero-Trust (2026-12-14):**
+   - Paralelizadas as chamadas GoTrue + PostgREST via `Promise.all` com fast-fail local de JWT malformado/expirado em [`api/_lib/auth.js`](../api/_lib/auth.js).
+   - Adicionado opt-in `?include=users` em [`api/session.js`](../api/session.js) para eliminar a segunda ida a `/api/users` no carregamento de `#configuracoes/usuarios`, atualização local de cache após `POST`/`PATCH`, cache SWR de `/api/auth-config` em `localStorage` e `<script defer>` + `preconnect` no `<head>` de [`index.html`](../index.html).
+   - Auditado e aprovado pelo subagente Auditor de Segurança (`PASS` em todos os itens Zero-Trust).
 
 ---
 

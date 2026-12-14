@@ -390,7 +390,21 @@
         throw new Error(payload.error || 'Não foi possível salvar o usuário.');
       }
 
-      await fetchUsers();
+      if (payload.user) {
+        if (isEdit) {
+          usersCache = usersCache.map((u) => (u.id === payload.user.id ? payload.user : u));
+        } else {
+          usersCache = [...usersCache, payload.user].sort((a, b) => a.id - b.id);
+        }
+        hasLoadedUsers = true;
+        if (currentUser && payload.user.id === currentUser.id) {
+          currentUser = payload.user;
+          syncAuthenticatedIdentity();
+        }
+        renderUsers();
+      } else {
+        await fetchUsers();
+      }
       closeModal();
     } catch (err) {
       showFormError(err.message);
@@ -437,7 +451,9 @@
     isValidatingSession = true;
 
     try {
-      const res = await fetch('/api/session', {
+      const needsUsersOnBoot = window.location.hash === '#configuracoes/usuarios';
+      const sessionUrl = needsUsersOnBoot ? '/api/session?include=users' : '/api/session';
+      const res = await fetch(sessionUrl, {
         method: 'GET',
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
@@ -447,10 +463,17 @@
         currentSession = session;
         currentUser = payload.user;
         pendingOtpEmail = '';
+
+        if (Array.isArray(payload.users)) {
+          usersCache = payload.users;
+          hasLoadedUsers = true;
+          renderUsers();
+        }
+
         syncAuthenticatedIdentity();
         setAuthState('authenticated');
 
-        if (window.location.hash === '#configuracoes/usuarios') {
+        if (needsUsersOnBoot) {
           openSettingsUsers();
         }
         return;
@@ -559,15 +582,81 @@
     }
   });
 
+  const AUTH_CONFIG_STORAGE_KEY = 'rev_auth_config';
+
+  function isValidAuthConfig(cfg) {
+    if (!cfg || typeof cfg.supabaseUrl !== 'string' || typeof cfg.supabaseKey !== 'string') {
+      return false;
+    }
+    if (!cfg.supabaseKey.trim()) return false;
+    try {
+      const parsed = new URL(cfg.supabaseUrl);
+      return parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  function readCachedAuthConfig() {
+    try {
+      const raw = localStorage.getItem(AUTH_CONFIG_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return isValidAuthConfig(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeCachedAuthConfig(cfg) {
+    try {
+      if (isValidAuthConfig(cfg)) {
+        localStorage.setItem(
+          AUTH_CONFIG_STORAGE_KEY,
+          JSON.stringify({ supabaseUrl: cfg.supabaseUrl, supabaseKey: cfg.supabaseKey })
+        );
+      }
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
+  }
+
+  async function fetchFreshAuthConfig() {
+    const cfgRes = await fetch('/api/auth-config');
+    const cfg = await cfgRes.json().catch(() => ({}));
+    if (!cfgRes.ok || !isValidAuthConfig(cfg)) {
+      return null;
+    }
+    writeCachedAuthConfig(cfg);
+    return cfg;
+  }
+
   async function bootstrapAuth() {
     setAuthState('checking');
 
     try {
-      const cfgRes = await fetch('/api/auth-config');
-      const cfg = await cfgRes.json().catch(() => ({}));
-      if (!cfgRes.ok || !cfg.supabaseUrl || !cfg.supabaseKey || !window.supabase?.createClient) {
+      const cachedCfg = readCachedAuthConfig();
+      const cfg = cachedCfg || (await fetchFreshAuthConfig());
+
+      if (!cfg || !window.supabase?.createClient) {
         setAuthState('unauthorized', 'Configuração de autenticação indisponível.');
         return;
+      }
+
+      // Revalidate config in background if served from localStorage cache (SWR)
+      if (cachedCfg) {
+        fetchFreshAuthConfig()
+          .then((freshCfg) => {
+            if (!freshCfg) return;
+            if (freshCfg.supabaseUrl !== cachedCfg.supabaseUrl) {
+              resetLocalSessionState();
+              if (supabaseClient) {
+                supabaseClient.auth.signOut().catch(() => {});
+              }
+              setAuthState('unauthenticated');
+            }
+          })
+          .catch(() => {});
       }
 
       supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {

@@ -24,6 +24,27 @@ export function buildUserHeaders(apiKey, accessToken, extra = {}) {
   };
 }
 
+// Fast-fail pre-check ONLY to discard malformed or expired tokens before hitting Supabase.
+// Never used for trust/authorization — GoTrue validates signature & active session.
+function isJwtStructurallyValidAndUnexpired(token) {
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts.some((p) => !/^[A-Za-z0-9_-]+$/.test(p))) {
+    return false;
+  }
+
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(Buffer.from(padded, 'base64').toString('utf8'));
+    if (typeof payload?.exp === 'number' && payload.exp <= Math.floor(Date.now() / 1000)) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function authenticateRequest(request) {
   const { url: supabaseUrl, key: supabaseKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseKey) {
@@ -39,7 +60,7 @@ export async function authenticateRequest(request) {
   const match = authHeader.match(/^Bearer\s+([^\s]+)$/i);
   const accessToken = match ? match[1] : '';
 
-  if (!accessToken) {
+  if (!accessToken || !isJwtStructurallyValidAndUnexpired(accessToken)) {
     return {
       ok: false,
       status: 401,
@@ -48,12 +69,18 @@ export async function authenticateRequest(request) {
     };
   }
 
-  // 1. Validate JWT signature and active session directly with Supabase Auth (GoTrue)
-  const authRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-    method: 'GET',
-    headers: buildUserHeaders(supabaseKey, accessToken),
-  });
+  const headers = buildUserHeaders(supabaseKey, accessToken);
 
+  // Run GoTrue session validation and RLS-protected allowlist query in parallel
+  const [authRes, usersRes] = await Promise.all([
+    fetch(`${supabaseUrl}/auth/v1/user`, { method: 'GET', headers }),
+    fetch(`${supabaseUrl}/rest/v1/users?select=id,first_name,last_name,email&order=id.asc`, {
+      method: 'GET',
+      headers,
+    }),
+  ]);
+
+  // Strict evaluation order: always validate GoTrue authUser BEFORE reading usersRes
   if (!authRes.ok) {
     return {
       ok: false,
@@ -73,7 +100,6 @@ export async function authenticateRequest(request) {
     };
   }
 
-  // 2. Enforce verified 'email' (OTP) or 'google' provider using server-controlled app_metadata
   const provider = authUser.app_metadata?.provider;
   const hasVerifiedGoogleIdentity = Array.isArray(authUser.identities)
     ? authUser.identities.some(
@@ -95,15 +121,6 @@ export async function authenticateRequest(request) {
       error: 'Acesso permitido apenas com e-mail verificado.',
     };
   }
-
-  // 3. Verify allowlist membership in public.users under user's own JWT + RLS
-  const usersRes = await fetch(
-    `${supabaseUrl}/rest/v1/users?select=id,first_name,last_name,email&order=id.asc`,
-    {
-      method: 'GET',
-      headers: buildUserHeaders(supabaseKey, accessToken),
-    }
-  );
 
   if (!usersRes.ok) {
     return {
