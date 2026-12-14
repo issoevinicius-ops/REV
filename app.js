@@ -2,10 +2,17 @@
   const authGate = document.getElementById('auth-gate');
   const authChecking = document.getElementById('auth-checking');
   const authCard = document.getElementById('auth-card');
+  const authSubtitle = document.getElementById('auth-subtitle');
   const authErrorBanner = document.getElementById('auth-error-banner');
   const authErrorText = document.getElementById('auth-error-text');
-  const btnGoogleLogin = document.getElementById('btn-google-login');
-  const btnGoogleLabel = document.getElementById('btn-google-label');
+  const authEmailForm = document.getElementById('auth-email-form');
+  const authEmailInput = document.getElementById('auth-email-input');
+  const btnSendOtp = document.getElementById('btn-send-otp');
+  const authOtpForm = document.getElementById('auth-otp-form');
+  const authOtpInput = document.getElementById('auth-otp-input');
+  const btnVerifyOtp = document.getElementById('btn-verify-otp');
+  const btnChangeEmail = document.getElementById('btn-change-email');
+  const btnResendOtp = document.getElementById('btn-resend-otp');
   const appShell = document.getElementById('app-shell');
 
   const userInitialsTopBtn = document.getElementById('user-initials-top');
@@ -47,6 +54,8 @@
   let currentSession = null;
   let currentUser = null;
   let authState = 'checking';
+  let pendingOtpEmail = '';
+  let isValidatingSession = false;
   let usersCache = [];
   let hasLoadedUsers = false;
 
@@ -78,26 +87,48 @@
       return;
     }
 
-    if (nextState === 'unauthenticated') {
+    if (nextState === 'unauthenticated' || nextState === 'unauthorized') {
       authGate.classList.remove('is-hidden');
       authChecking.classList.add('is-hidden');
       authCard.classList.remove('is-hidden');
-      authErrorBanner.classList.add('is-hidden');
-      btnGoogleLabel.textContent = 'Continuar com o Google';
-      btnGoogleLogin.disabled = false;
       appShell.classList.add('is-hidden');
+
+      authSubtitle.textContent = 'Acesso restrito a usuários autorizados.';
+      authEmailForm.classList.remove('is-hidden');
+      authOtpForm.classList.add('is-hidden');
+      btnSendOtp.disabled = false;
+      btnSendOtp.textContent = 'Enviar código';
+      authOtpInput.value = '';
+
+      if (nextState === 'unauthorized' && errorMessage) {
+        authErrorText.textContent = errorMessage;
+        authErrorBanner.classList.remove('is-hidden');
+      } else {
+        authErrorBanner.classList.add('is-hidden');
+      }
       return;
     }
 
-    if (nextState === 'unauthorized') {
+    if (nextState === 'otp_sent') {
       authGate.classList.remove('is-hidden');
       authChecking.classList.add('is-hidden');
       authCard.classList.remove('is-hidden');
-      authErrorText.textContent = errorMessage || 'Este e-mail não está cadastrado no REV.';
-      authErrorBanner.classList.remove('is-hidden');
-      btnGoogleLabel.textContent = 'Tentar com outra conta Google';
-      btnGoogleLogin.disabled = false;
       appShell.classList.add('is-hidden');
+
+      authSubtitle.textContent = `Digite o código de 6 dígitos enviado para ${pendingOtpEmail}.`;
+      authEmailForm.classList.add('is-hidden');
+      authOtpForm.classList.remove('is-hidden');
+      btnVerifyOtp.disabled = false;
+      btnVerifyOtp.textContent = 'Entrar';
+      btnResendOtp.disabled = false;
+
+      if (errorMessage) {
+        authErrorText.textContent = errorMessage;
+        authErrorBanner.classList.remove('is-hidden');
+      } else {
+        authErrorBanner.classList.add('is-hidden');
+      }
+      requestAnimationFrame(() => authOtpInput.focus());
       return;
     }
 
@@ -461,13 +492,16 @@
     }
   });
 
-  // Google OAuth Authentication Flow
+  // Email OTP Authentication Flow
   async function validateSessionWithBackend(session) {
     if (!session?.access_token) {
       resetLocalSessionState();
       setAuthState('unauthenticated');
       return;
     }
+
+    if (isValidatingSession) return;
+    isValidatingSession = true;
 
     try {
       const res = await fetch('/api/session', {
@@ -479,6 +513,7 @@
       if (res.ok && payload.user) {
         currentSession = session;
         currentUser = payload.user;
+        pendingOtpEmail = '';
         syncAuthenticatedIdentity();
         setAuthState('authenticated');
 
@@ -488,56 +523,113 @@
         return;
       }
 
-      await supabaseClient.auth.signOut().catch(() => {});
       resetLocalSessionState();
-
       if (res.status === 403) {
         setAuthState('unauthorized', payload.error || 'Este e-mail não está cadastrado no REV.');
       } else {
         setAuthState('unauthenticated');
       }
+      await supabaseClient.auth.signOut().catch(() => {});
     } catch {
       setAuthState('unauthorized', 'Não foi possível validar sua sessão. Tente novamente.');
+    } finally {
+      isValidatingSession = false;
     }
   }
 
-  btnGoogleLogin.addEventListener('click', async () => {
+  async function sendOtpCode(email) {
     if (!supabaseClient) return;
-    btnGoogleLogin.disabled = true;
-    btnGoogleLabel.textContent = 'Redirecionando…';
+
+    const { error } = await supabaseClient.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: true,
+      },
+    });
+
+    if (error) {
+      const rateLimited = error.status === 429 || /rate|limit/i.test(error.message || '');
+      const msg = rateLimited
+        ? 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.'
+        : 'Não foi possível enviar o código. Tente novamente.';
+      setAuthState(authState === 'otp_sent' ? 'otp_sent' : 'unauthorized', msg);
+      return;
+    }
+
+    pendingOtpEmail = email;
+    setAuthState('otp_sent');
+  }
+
+  authEmailForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = authEmailInput.value.trim().toLowerCase();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setAuthState('unauthorized', 'Informe um e-mail válido.');
+      authEmailInput.focus();
+      return;
+    }
+
+    btnSendOtp.disabled = true;
+    btnSendOtp.textContent = 'Enviando…';
 
     try {
-      if (authState === 'unauthorized') {
-        await supabaseClient.auth.signOut().catch(() => {});
-      }
+      await sendOtpCode(email);
+    } catch {
+      setAuthState('unauthorized', 'Não foi possível enviar o código. Tente novamente.');
+    }
+  });
 
-      const { error } = await supabaseClient.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: window.location.origin,
-          queryParams: {
-            prompt: 'select_account',
-          },
-        },
+  authOtpForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!supabaseClient || !pendingOtpEmail) return;
+
+    const token = authOtpInput.value.replace(/\D/g, '').trim();
+    if (token.length !== 6) {
+      setAuthState('otp_sent', 'Informe os 6 dígitos do código enviado para o seu e-mail.');
+      return;
+    }
+
+    btnVerifyOtp.disabled = true;
+    btnVerifyOtp.textContent = 'Verificando…';
+
+    try {
+      const { data, error } = await supabaseClient.auth.verifyOtp({
+        email: pendingOtpEmail,
+        token,
+        type: 'email',
       });
 
-      if (error) {
-        setAuthState('unauthorized', 'Não foi possível iniciar o login com o Google.');
+      if (error || !data?.session) {
+        setAuthState('otp_sent', 'Código inválido ou expirado. Tente novamente.');
+        return;
       }
+
+      await validateSessionWithBackend(data.session);
     } catch {
-      setAuthState('unauthorized', 'Não foi possível iniciar o login com o Google.');
+      setAuthState('otp_sent', 'Erro ao verificar o código. Tente novamente.');
+    }
+  });
+
+  btnChangeEmail.addEventListener('click', () => {
+    pendingOtpEmail = '';
+    setAuthState('unauthenticated');
+    requestAnimationFrame(() => authEmailInput.focus());
+  });
+
+  btnResendOtp.addEventListener('click', async () => {
+    if (!pendingOtpEmail || !supabaseClient) return;
+    btnResendOtp.disabled = true;
+    btnResendOtp.textContent = 'Reenviando…';
+    try {
+      await sendOtpCode(pendingOtpEmail);
+    } finally {
+      btnResendOtp.textContent = 'Reenviar código';
     }
   });
 
   async function bootstrapAuth() {
     setAuthState('checking');
-
-    // Handle OAuth callback errors in URL (e.g. user cancelled Google consent)
-    const params = new URLSearchParams(window.location.search);
-    const oauthError = params.get('error_description') || params.get('error');
-    if (oauthError) {
-      history.replaceState(null, '', window.location.pathname + window.location.hash);
-    }
 
     try {
       const cfgRes = await fetch('/api/auth-config');
@@ -577,11 +669,7 @@
 
       const { data, error } = await supabaseClient.auth.getSession();
       if (error || !data?.session) {
-        if (oauthError) {
-          setAuthState('unauthorized', 'Autenticação cancelada ou não autorizada.');
-        } else {
-          setAuthState('unauthenticated');
-        }
+        setAuthState('unauthenticated');
         return;
       }
 

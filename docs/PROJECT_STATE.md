@@ -45,19 +45,19 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 7. **Domínio Customizado `rev.revbox.com.br` Ativo (2026-12-14):**
    - Adicionado `rev.revbox.com.br` ao projeto `rev` na Vercel e configurado `CNAME` na Hostinger (`36a0f1166f6576d5.vercel-dns-017.com`).
    - DNS propagado, domínio verificado na Vercel (`misconfigured: false`) e certificado SSL/TLS ativo (`HTTP/2 200`).
-8. **Autenticação Obrigatória via Google OAuth + Endurecimento RLS Zero-Trust (2026-12-14):**
-   - Aplicada migration `20261214160405_harden_users_rls` revogando todos os privilégios de `anon`/`PUBLIC` e restringindo `public.users` via funções `SECURITY DEFINER` no schema `private` (`private.verified_google_email()`, `private.is_registered_user()`, `private.users_count()`), com `0` alertas nos advisors de segurança.
-   - Implementada verificação Zero-Trust de JWT no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)), validando assinatura no GoTrue (`/auth/v1/user`), provider `google` com e-mail verificado, e allowlist em `public.users` sob o JWT do usuário.
-   - Implementado Auth Gate minimalista (Apple HIG × Material 3) exclusivo para **Continuar com o Google** (PKCE) + Popover de Conta/Logout no medalhão de iniciais do topo.
-   - Adicionados Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) em [`vercel.json`](../vercel.json), hash SRI no SDK `@supabase/supabase-js` e auditoria independente aprovada por subagente Auditor de Segurança.
+8. **Autenticação por Código no E-mail (OTP 6 dígitos) + Endurecimento RLS Zero-Trust (2026-12-14):**
+   - Aplicadas migrations `20261214160405_harden_users_rls` e `20261214161704_enable_email_otp_rls` revogando todos os privilégios de `anon`/`PUBLIC` e restringindo `public.users` via funções `SECURITY DEFINER` no schema `private` (`private.verified_auth_email()`, `private.is_registered_user()`, `private.users_count()`), com `0` alertas nos advisors de segurança.
+   - Implementada verificação Zero-Trust de JWT no servidor ([`api/_lib/auth.js`](../api/_lib/auth.js), [`api/session.js`](../api/session.js), [`api/auth-config.js`](../api/auth-config.js) e [`api/users.js`](../api/users.js)), validando assinatura no GoTrue (`/auth/v1/user`), provider `email` (OTP) ou `google` com e-mail verificado, e allowlist em `public.users` sob o JWT do usuário.
+   - Implementado Auth Gate minimalista (Apple HIG × Material 3) em 2 passos (**E-mail → Código de 6 dígitos**) + Popover de Conta/Logout no medalhão de iniciais do topo.
+   - Adicionados Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) em [`vercel.json`](../vercel.json), hash SRI no SDK `@supabase/supabase-js` e auditoria independente aprovada por subagente Auditor de Segurança (`0` CRITICAL/HIGH/MEDIUM).
 
 ---
 
 ## 3. O que Está Ativo e Funcionando
 
-- **Auth Gate (Google OAuth + Allowlist):**
-  - Acesso bloqueado por padrão (`checking` → `unauthenticated` → `authenticated` ou `unauthorized`).
-  - Login exclusivamente com **Google OAuth (PKCE)**; contas Google não cadastradas em `public.users` têm sessão encerrada imediatamente (`403`) com aviso de acesso restrito e botão para trocar de conta.
+- **Auth Gate (Email OTP + Allowlist):**
+  - Acesso bloqueado por padrão (`checking` → `unauthenticated` → `otp_sent` → `authenticated` ou `unauthorized`).
+  - Login por código OTP de 6 dígitos enviado via Supabase Auth; contas não cadastradas em `public.users` têm sessão encerrada imediatamente (`403`) com aviso de acesso restrito.
 - **Rail Lateral (`80px`, Light-only):**
   - Topo: medalhão circular com iniciais sincronizadas do **usuário autenticado**; clique abre popover de Conta com nome, e-mail, **Início** e **Sair**.
   - Rodapé: engrenagem `D6` de **Configurações** com tooltip no hover; clique abre `Configurações → Usuários` (`#configuracoes/usuarios`).
@@ -70,8 +70,10 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 
 > Registrar com transparência para que qualquer humano ou IA entenda os limites atuais antes de evoluir o sistema:
 
-1. **Configuração do Google OAuth Provider no Painel do Supabase (AÇÃO MANUAL NECESSÁRIA):**
-   - Toda a arquitetura de código, RLS e validação de sessão está pronta, mas é necessário configurar no **Supabase Dashboard** (`Authentication → Providers → Google`) o `Client ID` e `Client Secret` do Google Cloud Console, definir `Site URL` como `https://rev.revbox.com.br` e desabilitar o provider `Email`.
+1. **Configuração de Email OTP / SMTP no Painel do Supabase:**
+   - Garantir no **Supabase Dashboard** (`Authentication → Providers → Email`) que o provider **Email** está ativo, o template de e-mail envia o código `{{ .Token }}` (6 dígitos) e `Site URL` está como `https://rev.revbox.com.br`.
+   - O SMTP padrão embutido do Supabase tem limite baixo (~2 a 4 e-mails/hora); para uso em equipe, configurar SMTP próprio (ex.: Hostinger ou Resend).
+   - Google OAuth permanece suportado no backend/RLS para ativação futura quando desejado.
 2. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
    - Os domínios `*.vercel.app` mantêm proteção SSO (`all_except_custom_domains`). O domínio customizado `https://rev.revbox.com.br` é público na internet e protegido agora pelo **Auth Gate** do próprio REV.
 3. **Ausência de `favicon.ico`:**
@@ -87,6 +89,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o design
 
 ## 5. Próximos Passos Sugeridos
 
-- [ ] Concluir a configuração do **Google OAuth Provider** no Supabase Dashboard e testar o fluxo completo de login em `https://rev.revbox.com.br`.
+- [ ] Validar o recebimento e login com código OTP de 6 dígitos em `https://rev.revbox.com.br` (e configurar SMTP próprio no Supabase se precisar de maior volume).
+- [ ] (Opcional/Futuro) Ativar **Google OAuth** no Supabase Dashboard quando quiser oferecer login social além do código por e-mail.
 - [ ] Definir os próximos módulos de negócio que entrarão no rail lateral (ícones + tooltips + submódulos).
 - [ ] Adicionar confirmação antes de excluir um usuário e incluir `favicon` minimalista.

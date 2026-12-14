@@ -82,7 +82,7 @@ Definida em [`20261213170731_create_users_table.sql`](../supabase/migrations/202
 
 ### Segurança de Banco (RLS)
 - **RLS habilitado** (`alter table public.users enable row level security`), `0` alertas nos advisors de segurança do Supabase.
-- **Princípio do menor privilégio (`20261214160405_harden_users_rls.sql`):** acesso de `anon` e `PUBLIC` totalmente revogado. Apenas `authenticated` tem acesso, validado por funções `SECURITY DEFINER` no schema `private` (`private.verified_google_email()`, `private.is_registered_user()`, `private.users_count()`), garantindo que somente contas Google verificadas e previamente cadastradas em `public.users` possam ler ou gerenciar registros (com bloqueio de auto-exclusão e exclusão do último usuário).
+- **Princípio do menor privilégio (`20261214160405_harden_users_rls.sql` + `20261214161704_enable_email_otp_rls.sql`):** acesso de `anon` e `PUBLIC` totalmente revogado. Apenas `authenticated` tem acesso, validado por funções `SECURITY DEFINER` no schema `private` (`private.verified_auth_email()`, `private.is_registered_user()`, `private.users_count()`), garantindo que somente contas com e-mail verificado (`email` OTP ou `google`) e previamente cadastradas em `public.users` possam ler ou gerenciar registros (com bloqueio de auto-exclusão e exclusão do último usuário).
 
 ---
 

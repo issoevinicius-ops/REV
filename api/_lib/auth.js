@@ -73,7 +73,7 @@ export async function authenticateRequest(request) {
     };
   }
 
-  // 2. Enforce Google OAuth provider & verified email (using server-controlled app_metadata + identities)
+  // 2. Enforce verified 'email' (OTP) or 'google' provider using server-controlled app_metadata
   const provider = authUser.app_metadata?.provider;
   const hasVerifiedGoogleIdentity = Array.isArray(authUser.identities)
     ? authUser.identities.some(
@@ -84,17 +84,15 @@ export async function authenticateRequest(request) {
     : false;
 
   const email = typeof authUser.email === 'string' ? authUser.email.trim().toLowerCase() : '';
-  if (
-    provider !== 'google' ||
-    !authUser.email_confirmed_at ||
-    !hasVerifiedGoogleIdentity ||
-    !email
-  ) {
+  const isAllowedProvider =
+    provider === 'email' || (provider === 'google' && hasVerifiedGoogleIdentity);
+
+  if (!isAllowedProvider || !authUser.email_confirmed_at || !email) {
     return {
       ok: false,
       status: 403,
       outcome: 'forbidden',
-      error: 'Acesso permitido apenas via conta Google verificada.',
+      error: 'Acesso permitido apenas com e-mail verificado.',
     };
   }
 
