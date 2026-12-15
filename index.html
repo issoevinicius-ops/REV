@@ -358,7 +358,7 @@
   </div>
 
   <!-- =======================================================================
-       Nova Oportunidade Modal — Busca por ID ou CNPJ na planilha (1x por ID)
+       Nova Oportunidade Modal — Busca por ID ou CNPJ na base (1x por ID)
        ======================================================================= -->
   <div id="opp-capture-backdrop" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="opp-capture-title">
     <div class="modal-sheet modal-sheet-capture">
@@ -428,7 +428,6 @@
           </div>
           <div class="sheet-scroll">
             <div class="drawer-section">
-              <h4 class="drawer-section-title">Contatos da planilha</h4>
               <div id="opp-drawer-contacts" class="drawer-contacts-list"></div>
             </div>
 
@@ -454,23 +453,6 @@
             <h3 class="sheet-title">Inserções &amp; Trabalho</h3>
           </div>
           <div class="sheet-scroll">
-            <form id="opp-drawer-form" class="drawer-work-form" novalidate>
-              <div class="field-group">
-                <label for="opp-drawer-owner" class="field-label">Responsável</label>
-                <select id="opp-drawer-owner" class="field-input drawer-select"></select>
-              </div>
-
-              <div class="field-group">
-                <label for="opp-drawer-notes" class="field-label">Anotações</label>
-                <textarea
-                  id="opp-drawer-notes"
-                  class="field-input drawer-textarea"
-                  maxlength="4000"
-                  placeholder="Registre contexto, próximos passos ou observações sobre esta empresa..."
-                ></textarea>
-              </div>
-            </form>
-
             <div class="drawer-section">
               <div class="sheet-section-row">
                 <h4 class="drawer-section-title">Contatos encontrados</h4>
@@ -510,7 +492,7 @@
                   id="opp-interaction-desc"
                   class="interaction-textarea"
                   maxlength="4000"
-                  placeholder="Registre o resumo da conversa ou próximo passo… (⌘/Ctrl + Enter)"
+                  placeholder="Registre o resumo da conversa, nota ou próximo passo… (⌘/Ctrl + Enter)"
                 ></textarea>
 
                 <div class="interaction-composer-footer">
@@ -535,10 +517,14 @@
       </div>
 
       <footer class="opp-modal-footer">
-        <span id="opp-drawer-status" class="drawer-status-text" aria-live="polite"></span>
+        <div class="opp-footer-owner">
+          <label for="opp-drawer-owner" class="opp-footer-owner-label">Responsável</label>
+          <select id="opp-drawer-owner" class="opp-owner-inline-select"></select>
+        </div>
+
         <div class="opp-drawer-footer-actions">
-          <button id="opp-drawer-cancel-btn" class="btn-secondary" type="button">Fechar</button>
-          <button id="opp-drawer-save-btn" class="btn-primary" type="submit" form="opp-drawer-form">Salvar alterações</button>
+          <span id="opp-drawer-status" class="drawer-status-text" aria-live="polite"></span>
+          <button id="opp-drawer-cancel-btn" class="btn-secondary btn-compact" type="button">Fechar</button>
         </div>
       </footer>
     </section>

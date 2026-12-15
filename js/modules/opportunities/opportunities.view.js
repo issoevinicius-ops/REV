@@ -188,7 +188,7 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
           </div>
           <h2 class="opp-empty-title">Nenhuma oportunidade ainda</h2>
           <p class="opp-empty-copy">
-            Busque uma empresa da planilha por ID ou CNPJ para puxá-la para o seu painel.
+            Busque uma empresa por ID ou CNPJ para puxá-la para o seu painel.
           </p>
           <button class="btn-primary" type="button" data-action="empty-new-opp">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">

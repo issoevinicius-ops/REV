@@ -16,7 +16,7 @@ export function createOpportunitiesApi(apiFetch) {
       const res = await apiFetch(`/api/opportunities/lookup?q=${encodeURIComponent(query)}`);
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(payload.error || 'Não foi possível consultar a planilha.');
+        throw new Error(payload.error || 'Não foi possível consultar a base de empresas.');
       }
       return payload;
     },

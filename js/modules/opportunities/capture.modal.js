@@ -37,7 +37,7 @@ export function createCaptureModal({ api, onCaptured, onOpenExisting }) {
       <div class="lookup-empty-state">
         <p class="lookup-empty-title">Digite o ID da empresa ou o CNPJ</p>
         <p class="lookup-empty-copy">
-          Aceita com ou sem pontuação. Cada ID da planilha pode ser puxado para o Rev apenas uma vez.
+          Aceita com ou sem pontuação. Cada ID pode ser puxado para o Rev apenas uma vez.
         </p>
       </div>
     `;
@@ -47,7 +47,7 @@ export function createCaptureModal({ api, onCaptured, onOpenExisting }) {
     resultsWrap.innerHTML = `
       <div class="lookup-loading-state" aria-live="polite">
         <span class="auth-spinner" aria-hidden="true"></span>
-        <span>Buscando na planilha…</span>
+        <span>Buscando empresa…</span>
       </div>
     `;
   }
@@ -207,7 +207,7 @@ export function createCaptureModal({ api, onCaptured, onOpenExisting }) {
       const payload = await api.lookup(raw);
       renderResults(Array.isArray(payload.results) ? payload.results : [], payload.mode);
     } catch (err) {
-      renderErrorState(err.message || 'Erro ao buscar na planilha.');
+      renderErrorState(err.message || 'Erro ao buscar empresa.');
     } finally {
       isSearching = false;
       submitBtn.disabled = false;

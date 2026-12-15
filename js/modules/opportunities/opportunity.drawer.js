@@ -106,12 +106,9 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   const sheetEls = backdrop.querySelectorAll('.opp-sheet');
   const tabBtns = tabsNav.querySelectorAll('.opp-modal-tab');
 
-  const form = document.getElementById('opp-drawer-form');
   const ownerSelect = document.getElementById('opp-drawer-owner');
-  const notesInput = document.getElementById('opp-drawer-notes');
   const statusEl = document.getElementById('opp-drawer-status');
   const cancelBtn = document.getElementById('opp-drawer-cancel-btn');
-  const saveBtn = document.getElementById('opp-drawer-save-btn');
 
   // Extra contacts (Folha 2)
   const toggleContactFormBtn = document.getElementById('opp-toggle-contact-form-btn');
@@ -391,7 +388,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
     contactsList.innerHTML =
       contactRows.length > 0
         ? contactRows.join('')
-        : '<p class="drawer-empty-note">Nenhum contato informado na planilha.</p>';
+        : '<p class="drawer-empty-note">Nenhum contato informado na importação.</p>';
 
     const stores = parseStores(opp.lojas_utilizadas);
     storesWrap.innerHTML =
@@ -416,7 +413,6 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
         : '';
 
     populateOwnerSelect(opp.owner_user_id);
-    notesInput.value = opp.notes || '';
   }
 
   async function refreshDetails(opportunityId) {
@@ -453,8 +449,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
     toggleExtraContactForm(false);
     interactionDescInput.value = '';
     setStatus('');
-    saveBtn.disabled = false;
-    saveBtn.textContent = 'Salvar alterações';
+    ownerSelect.disabled = false;
 
     renderImportSheet(opp);
     renderExtraContacts();
@@ -543,36 +538,33 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
     }, 1500);
   });
 
-  // Save owner + notes (Folha 2)
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  // Auto-save owner change (discrete inline control in footer)
+  ownerSelect.addEventListener('change', async () => {
     if (!activeOpportunity || isSaving) return;
 
+    const previousOwnerId = activeOpportunity.owner_user_id ?? '';
+    const nextOwnerVal = ownerSelect.value ? Number(ownerSelect.value) : null;
+
     isSaving = true;
-    saveBtn.disabled = true;
-    saveBtn.textContent = 'Salvando…';
-    setStatus('');
+    ownerSelect.disabled = true;
+    setStatus('Salvando responsável…');
 
     try {
-      const ownerVal = ownerSelect.value ? Number(ownerSelect.value) : null;
-      const notesVal = notesInput.value;
-
       const updated = await api.update({
         id: activeOpportunity.id,
-        owner_user_id: ownerVal,
-        notes: notesVal,
+        owner_user_id: nextOwnerVal,
       });
 
       activeOpportunity = updated;
       onUpdated?.(updated);
-      setStatus('Alterações salvas.');
+      setStatus('Responsável atualizado.');
       refreshDetails(updated.id);
     } catch (err) {
-      setStatus(err.message || 'Erro ao salvar.', true);
+      ownerSelect.value = previousOwnerId ? String(previousOwnerId) : '';
+      setStatus(err.message || 'Erro ao atualizar responsável.', true);
     } finally {
       isSaving = false;
-      saveBtn.disabled = false;
-      saveBtn.textContent = 'Salvar alterações';
+      ownerSelect.disabled = false;
     }
   });
 

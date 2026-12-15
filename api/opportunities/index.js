@@ -110,7 +110,7 @@ export default {
         if (!matchedCompany) {
           metric('opportunities.operations', 1, { operation, outcome: 'not_found' });
           return Response.json(
-            { error: 'Empresa não encontrada na planilha de origem.' },
+            { error: 'Empresa não encontrada na base de origem.' },
             { status: 404, headers: NO_STORE }
           );
         }

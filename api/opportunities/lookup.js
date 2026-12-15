@@ -105,7 +105,7 @@ export default {
     } catch {
       metric('opportunities.lookup', 1, { outcome: 'error' });
       return Response.json(
-        { error: 'Erro interno ao consultar a planilha.' },
+        { error: 'Erro interno ao consultar a base de empresas.' },
         { status: 500, headers: NO_STORE }
       );
     } finally {

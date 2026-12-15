@@ -392,7 +392,7 @@ export async function lookupCompaniesInSheets({ mode, query }) {
         status: 502,
         outcome: 'upstream_unauthorized',
         error:
-          'Sem permissão para ler a planilha. Confirme se a Service Account foi compartilhada como Leitora.',
+          'Sem permissão para consultar a base de empresas. Confirme as credenciais de acesso da integração.',
       };
     }
 
@@ -401,8 +401,8 @@ export async function lookupCompaniesInSheets({ mode, query }) {
       status: 502,
       outcome: isTimeout ? 'upstream_timeout' : 'upstream_error',
       error: isTimeout
-        ? 'A consulta na planilha demorou demais. Tente novamente.'
-        : 'Não foi possível consultar a planilha no momento.',
+        ? 'A consulta na base de empresas demorou demais. Tente novamente.'
+        : 'Não foi possível consultar a base de empresas no momento.',
     };
   }
 }
