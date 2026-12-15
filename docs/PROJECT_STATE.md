@@ -1,6 +1,6 @@
 # Rev — Estado Atual do Projeto (`PROJECT_STATE.md`)
 
-> **Última atualização:** 2026-12-14  
+> **Última atualização:** 2026-12-15  
 > **Branch principal:** `main` (`issoevinicius-ops/REV`)  
 > **URL de Produção:** `https://rev.revbox.com.br` (domínio customizado ativo com HTTPS · alias `https://rev-two-chi.vercel.app` protegido por Vercel SSO)
 
@@ -58,6 +58,11 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 11. **Integração Google Sheets API v4 via Service Account / GCP (`42b3254`, 2026-12-14):**
     - Substituída a ponte Apps Script por cliente nativo **Google Sheets API v4** (`crypto` JWT RS256 em [`api/_lib/sheets.js`](../api/_lib/sheets.js), zero dependências novas) com cache de índice `A2:B` em memória (5 min) + `batchGet` apenas das linhas encontradas (~4,2s cold / ~336ms warm em 188.294 linhas).
     - Provisionada Service Account somente leitura no GCP, compartilhada na planilha corporativa e gravadas `GOOGLE_SHEETS_SPREADSHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` criptografadas na Vercel.
+12. **Refinamento Visual Apple HIG × Material 3 — Topbar Contextual, Respiro do Rail e Cards Compactos (2026-12-15):**
+    - Revisão conjunta de subagentes especialistas (**Apple HIG** e **Google Material 3**).
+    - Topbar passou a exibir o **nome do módulo ativo** (`Oportunidades`, `Configurações`) + contador contextual, eliminando a duplicação com o título interno da toolbar.
+    - Adicionado canal de `10px` (`gap: 10px`) entre o rail lateral (`VR`) e a folha principal `.canvas-sheet`, com rail transparente integrado ao `#F2F4F7`.
+    - Cards de `Oportunidades` compactados (`minmax(264px, 1fr)`, `padding: 12px 14px`, título em 1 linha com `title` no hover, até 2 chips + `+N`, ícones `12px`/`13px`), elevando a densidade para 4 colunas em `1280px+`.
 
 ---
 

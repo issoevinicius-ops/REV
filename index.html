@@ -169,7 +169,10 @@
     <!-- Main Canvas Sheet -->
     <main class="canvas-sheet">
       <header class="canvas-topbar">
-        <span class="topbar-brand">Rev</span>
+        <div class="topbar-heading">
+          <h1 id="topbar-module-title" class="topbar-module-title">Oportunidades</h1>
+          <span id="opp-count-badge" class="count-pill">0</span>
+        </div>
 
         <div class="topbar-session">
           <span id="topbar-user-email" class="topbar-user-email" title=""></span>
@@ -198,13 +201,7 @@
       <section id="opportunities-module" class="opportunities-module" aria-label="Módulo de Oportunidades">
         <div class="opportunities-container">
           <div class="opp-toolbar">
-            <div class="submodule-heading-group">
-              <h1 class="submodule-title">Oportunidades</h1>
-              <span id="opp-count-badge" class="count-pill">0</span>
-            </div>
-
-            <div class="opp-toolbar-actions">
-              <div class="opp-search-wrap">
+            <div class="opp-search-wrap">
                 <svg class="opp-search-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <circle cx="7.25" cy="7.25" r="4.75" stroke="currentColor" stroke-width="1.4" />
                   <path d="M10.9 10.9 13.75 13.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
@@ -232,9 +229,8 @@
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
                 </svg>
-                <span>Nova oportunidade</span>
-              </button>
-            </div>
+              <span>Nova oportunidade</span>
+            </button>
           </div>
 
           <div id="opp-cards-grid" class="opp-cards-grid"></div>

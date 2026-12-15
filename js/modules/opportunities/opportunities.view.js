@@ -97,13 +97,13 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
       ...parseStores(opp.lojas_utilizadas),
       ...parseLogistics(opp.plataformas_logisticas_utilizadas),
     ];
-    const visibleChips = ecosystem.slice(0, 3);
+    const visibleChips = ecosystem.slice(0, 2);
     const extraCount = ecosystem.length - visibleChips.length;
     const chipsHtml =
       visibleChips.length > 0
         ? `<div class="opp-card-chips">
             ${visibleChips.map((chip) => `<span class="opp-chip">${escapeHtml(chip)}</span>`).join('')}
-            ${extraCount > 0 ? `<span class="opp-chip opp-chip-more" title="${escapeHtml(ecosystem.slice(3).join(', '))}">+${extraCount}</span>` : ''}
+            ${extraCount > 0 ? `<span class="opp-chip opp-chip-more" title="${escapeHtml(ecosystem.slice(2).join(', '))}">+${extraCount}</span>` : ''}
           </div>`
         : '';
 
@@ -112,8 +112,8 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
       ? `<span class="opp-card-contact" title="${escapeHtml(primaryContact.value)}">
           ${
             primaryContact.type === 'phone'
-              ? `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.3 2.5h2.1l.9 2.5-1.3 1.1a8.2 8.2 0 0 0 3.9 3.9l1.1-1.3 2.5.9v2.1c0 .7-.6 1.3-1.3 1.3A9.7 9.7 0 0 1 3 3.8c0-.7.6-1.3 1.3-1.3Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`
-              : `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.25" y="3.5" width="11.5" height="9" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M2.75 4.5 8 8.5l5.25-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+              ? `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.3 2.5h2.1l.9 2.5-1.3 1.1a8.2 8.2 0 0 0 3.9 3.9l1.1-1.3 2.5.9v2.1c0 .7-.6 1.3-1.3 1.3A9.7 9.7 0 0 1 3 3.8c0-.7.6-1.3 1.3-1.3Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`
+              : `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.25" y="3.5" width="11.5" height="9" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M2.75 4.5 8 8.5l5.25-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
           }
           <span>${escapeHtml(primaryContact.value)}</span>
         </span>`
@@ -126,7 +126,7 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
     const hasNotes = Boolean((opp.notes || '').trim());
     const notesIndicator = hasNotes
       ? `<span class="opp-note-indicator" title="Contém anotações" aria-label="Contém anotações">
-          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M3.5 3.25h9a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1ZM5.25 6.25h5.5M5.25 8.75h5.5M5.25 11.25h3.25" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
           </svg>
         </span>`
@@ -141,12 +141,12 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
         aria-label="Abrir oportunidade ${name}"
       >
         <div class="opp-card-head">
-          <h2 class="opp-card-title">${name}</h2>
+          <h2 class="opp-card-title" title="${name}">${name}</h2>
           ${planHtml}
         </div>
 
         <p class="opp-card-meta">
-          ${metaLine ? `<span>${metaLine}</span>` : ''}
+          ${metaLine ? `<span class="opp-card-meta-text" title="${metaLine}">${metaLine}</span>` : ''}
           <span class="opp-card-id">ID ${escapeHtml(idFormatted)}</span>
         </p>
 
@@ -157,7 +157,7 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
           <div class="opp-card-footer-right">
             ${notesIndicator}
             ${ownerAvatar}
-            <svg class="opp-card-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <svg class="opp-card-chevron" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M6 3.75 10.25 8 6 12.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>

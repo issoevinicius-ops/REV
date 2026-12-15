@@ -5,7 +5,7 @@
 .opportunities-module {
   flex: 1;
   overflow-y: auto;
-  padding: 28px 32px 48px;
+  padding: 20px 28px 40px;
 }
 
 .opportunities-container {
@@ -13,7 +13,7 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 /* Toolbar */
@@ -21,20 +21,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.opp-toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .opp-search-wrap {
   position: relative;
-  width: 280px;
+  width: 300px;
   max-width: 100%;
   display: flex;
   align-items: center;
@@ -50,7 +43,7 @@
 
 .opp-search-input {
   width: 100%;
-  height: 35px;
+  height: 34px;
   padding: 0 30px 0 33px;
   border-radius: var(--radius-control);
   border: 1px solid var(--border-input);
@@ -92,12 +85,12 @@
 .plan-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: -0.005em;
-  line-height: 1.25;
+  line-height: 1.2;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -129,18 +122,18 @@
 /* Cards Grid */
 .opp-cards-grid.is-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
+  gap: 11px;
 }
 
 .opp-card {
   background: var(--bg-canvas);
-  border-radius: var(--radius-card);
+  border-radius: 10px;
   box-shadow: var(--shadow-card);
-  padding: 16px 18px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 8px;
   cursor: pointer;
   outline: none;
   transition:
@@ -165,57 +158,68 @@
 
 .opp-card-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .opp-card-title {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  line-height: 1.32;
+  line-height: 1.3;
   color: var(--ink-primary);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .opp-card-meta {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 4px 8px;
-  font-size: 12.2px;
+  gap: 6px;
+  font-size: 11.5px;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
-  line-height: 1.4;
+  line-height: 1.3;
+  overflow: hidden;
+}
+
+.opp-card-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .opp-card-id {
   color: var(--ink-tertiary);
-  font-size: 11.5px;
+  font-size: 11px;
+  flex-shrink: 0;
 }
 
 .opp-card-chips,
 .lookup-chips {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow: hidden;
 }
 
 .opp-chip {
   display: inline-flex;
   align-items: center;
-  padding: 3px 8px;
-  border-radius: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
   background: var(--bg-surface-subtle);
   border: 1px solid var(--border-subtle);
   color: var(--ink-secondary);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .opp-chip-more {
@@ -226,19 +230,19 @@
 
 .opp-card-footer {
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .opp-card-contact {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 5px;
+  font-size: 11.5px;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
   min-width: 0;
@@ -259,18 +263,18 @@
 .opp-card-footer-right {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
 .opp-owner-avatar {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   background: linear-gradient(180deg, #ffffff 0%, #ebf2fe 100%);
   border: 1px solid rgba(11, 87, 208, 0.14);
   color: #174ea6;
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;

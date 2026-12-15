@@ -1,6 +1,6 @@
 # Rev — Arquitetura Técnica (`ARCHITECTURE.md`)
 
-> **Última atualização:** 2026-12-14
+> **Última atualização:** 2026-12-15
 
 ---
 
@@ -32,7 +32,7 @@ Arquivos principais:
 
 | Arquivo | Responsabilidade |
 |---|---|
-| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar (`Rev` + e-mail/Sair), módulo **Oportunidades** (padrão pós-login), módulo `Configurações → Usuários`, modal de captura 1× e Slide-over Drawer. |
+| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + e-mail/Sair), módulo **Oportunidades** (padrão pós-login), módulo `Configurações → Usuários`, modal de captura 1× e Slide-over Drawer. |
 | [`styles.css`](../styles.css) + [`css/opportunities.css`](../css/opportunities.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, grid de cartões de Oportunidades, modal de lookup e Slide-over Drawer). |
 | [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, roteamento por hash (`#oportunidades` padrão pós-login e `#configuracoes/usuarios`) e módulos. |
 | [`js/core/`](../js/core/) | `auth.js` (Auth Gate + SWR config), `api.js` (`apiFetch` com Bearer JWT) e `dom.js` (`escapeHtml`, `getInitials`, `copyToClipboard`). |

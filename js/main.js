@@ -9,6 +9,8 @@ const settingsGearBtn = document.getElementById('nav-settings-gear');
 
 const opportunitiesModuleEl = document.getElementById('opportunities-module');
 const settingsModuleEl = document.getElementById('settings-module');
+const topbarModuleTitleEl = document.getElementById('topbar-module-title');
+const oppCountBadgeEl = document.getElementById('opp-count-badge');
 
 let auth = null;
 let usersModule = null;
@@ -25,6 +27,13 @@ function setActiveRoute(route) {
 
   opportunitiesModuleEl.classList.toggle('is-hidden', isSettings);
   settingsModuleEl.classList.toggle('is-hidden', !isSettings);
+
+  if (topbarModuleTitleEl) {
+    topbarModuleTitleEl.textContent = isSettings ? 'Configurações' : 'Oportunidades';
+  }
+  if (oppCountBadgeEl) {
+    oppCountBadgeEl.classList.toggle('is-hidden', isSettings);
+  }
 
   if (isSettings) {
     if (window.location.hash !== '#configuracoes/usuarios') {
