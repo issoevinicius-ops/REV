@@ -15,7 +15,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
 | **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_BZUZxLCVRBGKV5U5d3p67B7S96jR` · produção ativa com Google Sheets API v4) |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
-| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 2 tabelas (`public.users`, `public.opportunities`) |
+| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 4 tabelas (`public.users`, `public.opportunities`, `public.opportunity_contacts`, `public.opportunity_interactions`) |
 | **Integração Env** | Variáveis Supabase + Google Sheets API v4 (`GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`) | `production`, `preview`, `development` | **Configuradas na Vercel (encrypted) e Validadas** |
 
 ---
@@ -58,11 +58,15 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 11. **Integração Google Sheets API v4 via Service Account / GCP (`42b3254`, 2026-12-14):**
     - Substituída a ponte Apps Script por cliente nativo **Google Sheets API v4** (`crypto` JWT RS256 em [`api/_lib/sheets.js`](../api/_lib/sheets.js), zero dependências novas) com cache de índice `A2:B` em memória (5 min) + `batchGet` apenas das linhas encontradas (~4,2s cold / ~336ms warm em 188.294 linhas).
     - Provisionada Service Account somente leitura no GCP, compartilhada na planilha corporativa e gravadas `GOOGLE_SHEETS_SPREADSHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` criptografadas na Vercel.
-12. **Refinamento Visual Apple HIG × Material 3 — Topbar Contextual, Respiro do Rail e Cards Compactos (2026-12-15):**
+12. **Refinamento Visual Apple HIG × Material 3 — Topbar Contextual, Respiro do Rail e Cards Compactos (`0d3189b`, 2026-12-15):**
     - Revisão conjunta de subagentes especialistas (**Apple HIG** e **Google Material 3**).
     - Topbar passou a exibir o **nome do módulo ativo** (`Oportunidades`, `Configurações`) + contador contextual, eliminando a duplicação com o título interno da toolbar.
     - Adicionado canal de `10px` (`gap: 10px`) entre o rail lateral (`VR`) e a folha principal `.canvas-sheet`, com rail transparente integrado ao `#F2F4F7`.
     - Cards de `Oportunidades` compactados (`minmax(264px, 1fr)`, `padding: 12px 14px`, título em 1 linha com `title` no hover, até 2 chips + `+N`, ícones `12px`/`13px`), elevando a densidade para 4 colunas em `1280px+`.
+13. **Modal Centralizado Amplo (3 Folhas) — Importação, Inserções e Histórico Vertical (2026-12-15):**
+    - Aplicada migration `20261215142920_add_opportunity_contacts_and_interactions` criando `public.opportunity_contacts` e `public.opportunity_interactions` (append-only) com triggers automáticos de timeline (`imported`, `owner_changed`, `notes_updated`, `contact_added`) e RLS Zero-Trust (`0` alertas em tabelas/RLS).
+    - Criados [`api/_lib/opportunities.js`](../api/_lib/opportunities.js), [`api/opportunities/[id].js`](../api/opportunities/%5Bid%5D.js) (single-fetch PostgREST embedding), [`api/opportunities/[id]/contacts.js`](../api/opportunities/%5Bid%5D/contacts.js) e [`api/opportunities/[id]/interactions.js`](../api/opportunities/%5Bid%5D/interactions.js).
+    - Substituído o slide-over drawer por modal centralizado amplo (`1240×780px` desktop, segmented tabs no tablet/mobile) com 3 folhas independentes: **Folha 1** (Dados da importação), **Folha 2** (Responsável, Anotações, Contatos encontrados na empresa e Composer rápido de interações) e **Folha 3** (Timeline vertical cronológica).
 
 ---
 

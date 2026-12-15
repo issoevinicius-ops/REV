@@ -49,16 +49,67 @@ export function createOpportunitiesApi(apiFetch) {
     },
 
     async update({ id, notes, owner_user_id }) {
-      const res = await apiFetch('/api/opportunities', {
+      const res = await apiFetch(`/api/opportunities/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, notes, owner_user_id }),
+        body: JSON.stringify({ notes, owner_user_id }),
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(payload.error || 'Não foi possível salvar as alterações.');
       }
       return payload.opportunity;
+    },
+
+    async getDetails(id) {
+      const res = await apiFetch(`/api/opportunities/${id}`);
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível carregar os detalhes.');
+      }
+      return {
+        opportunity: payload.opportunity || null,
+        contacts: Array.isArray(payload.contacts) ? payload.contacts : [],
+        interactions: Array.isArray(payload.interactions) ? payload.interactions : [],
+      };
+    },
+
+    async createContact(opportunityId, { name, role, phone, email }) {
+      const res = await apiFetch(`/api/opportunities/${opportunityId}/contacts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, role, phone, email }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível adicionar o contato.');
+      }
+      return payload.contact;
+    },
+
+    async deleteContact(opportunityId, contactId) {
+      const res = await apiFetch(
+        `/api/opportunities/${opportunityId}/contacts?contactId=${encodeURIComponent(contactId)}`,
+        { method: 'DELETE' }
+      );
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível remover o contato.');
+      }
+      return payload;
+    },
+
+    async createInteraction(opportunityId, { event_type, description }) {
+      const res = await apiFetch(`/api/opportunities/${opportunityId}/interactions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event_type, description }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível registrar a interação.');
+      }
+      return payload.interaction;
     },
   };
 }

@@ -7,12 +7,92 @@ import {
   formatPlan,
   formatShortDate,
   humanizeCompanyName,
+  onlyDigits,
   parseLogistics,
   parseStores,
 } from './dictionary.js';
 
+const COPY_ICON_SVG = `
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <rect x="5.25" y="5.25" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.35" />
+    <path d="M10.75 5.25V3.75C10.75 3.2 10.3 2.75 9.75 2.75H3.75C3.2 2.75 2.75 3.2 2.75 3.75V9.75C2.75 10.3 3.2 10.75 3.75 10.75H5.25" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+  </svg>
+`;
+
+const WHATSAPP_ICON_SVG = `
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M8 2.25a5.75 5.75 0 0 0-4.96 8.65l-.79 2.85 2.93-.77A5.75 5.75 0 1 0 8 2.25Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+    <path d="M6.2 5.95c.15-.3.32-.3.48-.3h.35c.12 0 .26.05.33.24l.42 1.02c.06.15.03.32-.08.44l-.28.32a.25.25 0 0 0-.03.28c.24.44.62.86 1.12 1.18a.25.25 0 0 0 .28-.02l.36-.34c.12-.11.29-.14.44-.08l.97.46c.18.08.23.22.22.35l-.04.35c-.03.26-.25.56-.62.66-.56.15-1.45.06-2.45-.58-1.02-.65-1.7-1.6-1.88-2.32-.16-.62.08-1.26.38-1.66Z" fill="currentColor" />
+  </svg>
+`;
+
+const MAIL_ICON_SVG = `
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <rect x="2.25" y="3.5" width="11.5" height="9" rx="1.75" stroke="currentColor" stroke-width="1.35" />
+    <path d="M2.75 4.5 8 8.5l5.25-4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+`;
+
+const EVENT_TYPE_META = {
+  whatsapp: { label: 'WhatsApp', tone: 'whatsapp' },
+  call: { label: 'Ligação', tone: 'call' },
+  email: { label: 'E-mail', tone: 'email' },
+  meeting: { label: 'Reunião', tone: 'meeting' },
+  note: { label: 'Nota', tone: 'note' },
+  imported: { label: 'Importação', tone: 'system' },
+  owner_changed: { label: 'Responsável', tone: 'system' },
+  notes_updated: { label: 'Anotações', tone: 'system' },
+  contact_added: { label: 'Contato', tone: 'system' },
+};
+
+function getTimelineIconSvg(eventType) {
+  if (eventType === 'whatsapp') return WHATSAPP_ICON_SVG;
+  if (eventType === 'email') return MAIL_ICON_SVG;
+  if (eventType === 'call') {
+    return `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.3 2.5h2.1l.9 2.5-1.3 1.1a8.2 8.2 0 0 0 3.9 3.9l1.1-1.3 2.5.9v2.1c0 .7-.6 1.3-1.3 1.3A9.7 9.7 0 0 1 3 3.8c0-.7.6-1.3 1.3-1.3Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>`;
+  }
+  if (eventType === 'meeting') {
+    return `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1.75" stroke="currentColor" stroke-width="1.35"/><path d="M5.25 2v2.25M10.75 2v2.25M2.25 6.5h11.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>`;
+  }
+  return `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 3.25h9a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1ZM5.25 6.25h5.5M5.25 8.75h5.5M5.25 11.25h3.25" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+}
+
+function formatRelativeTime(isoString) {
+  if (!isoString) return { short: '', full: '' };
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return { short: '', full: '' };
+
+  const full = new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(date);
+
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 60) return { short: 'agora', full };
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return { short: `há ${diffMin} min`, full };
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return { short: `há ${diffHours} h`, full };
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return { short: 'ontem', full };
+  if (diffDays < 7) return { short: `há ${diffDays} d`, full };
+
+  return {
+    short: new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(date),
+    full,
+  };
+}
+
+function buildWhatsAppUrl(phone) {
+  const digits = onlyDigits(phone);
+  if (digits.length < 10) return null;
+  const withCountry = digits.startsWith('55') ? digits : `55${digits}`;
+  return `https://wa.me/${withCountry}`;
+}
+
 export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   const backdrop = document.getElementById('opp-drawer-backdrop');
+  const modalEl = backdrop.querySelector('.opp-modal');
   const closeBtn = document.getElementById('close-opp-drawer-btn');
   const planBadge = document.getElementById('opp-drawer-plan');
   const titleEl = document.getElementById('opp-drawer-title');
@@ -22,6 +102,10 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   const logisticsWrap = document.getElementById('opp-drawer-logistics');
   const originEl = document.getElementById('opp-drawer-origin');
 
+  const tabsNav = document.getElementById('opp-modal-tabs');
+  const sheetEls = backdrop.querySelectorAll('.opp-sheet');
+  const tabBtns = tabsNav.querySelectorAll('.opp-modal-tab');
+
   const form = document.getElementById('opp-drawer-form');
   const ownerSelect = document.getElementById('opp-drawer-owner');
   const notesInput = document.getElementById('opp-drawer-notes');
@@ -29,12 +113,68 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   const cancelBtn = document.getElementById('opp-drawer-cancel-btn');
   const saveBtn = document.getElementById('opp-drawer-save-btn');
 
+  // Extra contacts (Folha 2)
+  const toggleContactFormBtn = document.getElementById('opp-toggle-contact-form-btn');
+  const extraContactForm = document.getElementById('opp-extra-contact-form');
+  const contactNameInput = document.getElementById('opp-contact-name');
+  const contactRoleInput = document.getElementById('opp-contact-role');
+  const contactPhoneInput = document.getElementById('opp-contact-phone');
+  const contactEmailInput = document.getElementById('opp-contact-email');
+  const cancelContactBtn = document.getElementById('opp-cancel-contact-btn');
+  const saveContactBtn = document.getElementById('opp-save-contact-btn');
+  const extraContactsList = document.getElementById('opp-extra-contacts-list');
+
+  // Interaction composer (Folha 2)
+  const interactionForm = document.getElementById('opp-interaction-form');
+  const interactionTypesWrap = document.getElementById('opp-interaction-types');
+  const interactionDescInput = document.getElementById('opp-interaction-desc');
+  const interactionSubmitBtn = document.getElementById('opp-interaction-submit-btn');
+
+  // Timeline (Folha 3)
+  const historyCountEl = document.getElementById('opp-history-count');
+  const timelineEl = document.getElementById('opp-timeline');
+
   let activeOpportunity = null;
+  let extraContactsCache = [];
+  let interactionsCache = [];
+  let activeEventType = 'whatsapp';
+  let activeRequestToken = 0;
   let isSaving = false;
+  let isSavingContact = false;
+  let isSavingInteraction = false;
 
   function setStatus(text, isError = false) {
     statusEl.textContent = text || '';
     statusEl.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function setActiveSheet(sheetName) {
+    if (modalEl) modalEl.dataset.activeSheet = sheetName;
+    tabBtns.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.sheetTab === sheetName);
+    });
+    sheetEls.forEach((el) => {
+      el.classList.toggle('is-sheet-active', el.dataset.sheet === sheetName);
+    });
+  }
+
+  function setActiveEventType(eventType) {
+    activeEventType = eventType;
+    interactionTypesWrap.querySelectorAll('.type-pill').forEach((btn) => {
+      const isMatch = btn.dataset.eventType === eventType;
+      btn.classList.toggle('is-active', isMatch);
+      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+    });
+  }
+
+  function toggleExtraContactForm(show) {
+    extraContactForm.classList.toggle('is-hidden', !show);
+    toggleContactFormBtn.textContent = show ? 'Fechar formulário' : '+ Adicionar contato';
+    if (show) {
+      contactNameInput.focus();
+    } else {
+      extraContactForm.reset();
+    }
   }
 
   function populateOwnerSelect(selectedOwnerId) {
@@ -50,9 +190,112 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
     ownerSelect.innerHTML = options.join('');
   }
 
-  function renderDrawer(opp) {
-    activeOpportunity = opp;
+  function renderExtraContacts() {
+    if (extraContactsCache.length === 0) {
+      extraContactsList.innerHTML =
+        '<p class="drawer-empty-note">Nenhum contato adicional cadastrado ainda.</p>';
+      return;
+    }
 
+    extraContactsList.innerHTML = extraContactsCache
+      .map((c) => {
+        const waUrl = c.phone ? buildWhatsAppUrl(c.phone) : null;
+        const metaParts = [c.phone, c.email].filter(Boolean).map(escapeHtml).join(' · ');
+
+        return `
+          <div class="contact-row" data-contact-id="${c.id}">
+            <div class="contact-row-stack">
+              <div class="contact-person-head">
+                <span class="contact-person-name">${escapeHtml(c.name)}</span>
+                ${c.role ? `<span class="contact-tag">${escapeHtml(c.role)}</span>` : ''}
+              </div>
+              ${metaParts ? `<span class="contact-person-meta">${metaParts}</span>` : ''}
+            </div>
+
+            <div class="contact-row-actions">
+              ${
+                waUrl
+                  ? `<a class="contact-action-btn is-whatsapp" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir no WhatsApp" aria-label="WhatsApp ${escapeHtml(c.name)}">${WHATSAPP_ICON_SVG}</a>`
+                  : ''
+              }
+              ${
+                c.email
+                  ? `<a class="contact-action-btn" href="mailto:${encodeURIComponent(c.email)}" title="Enviar e-mail" aria-label="E-mail ${escapeHtml(c.name)}">${MAIL_ICON_SVG}</a>`
+                  : ''
+              }
+              ${
+                c.phone || c.email
+                  ? `<button class="contact-action-btn" type="button" data-copy="${escapeHtml(c.phone || c.email)}" title="Copiar contato" aria-label="Copiar contato">${COPY_ICON_SVG}</button>`
+                  : ''
+              }
+              <button class="contact-action-btn is-danger" type="button" data-delete-contact-id="${c.id}" title="Remover contato" aria-label="Remover ${escapeHtml(c.name)}">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M4.25 4.25 11.75 11.75M11.75 4.25 4.25 11.75" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderTimeline({ isLoading = false } = {}) {
+    if (isLoading) {
+      historyCountEl.textContent = '…';
+      timelineEl.classList.remove('has-items');
+      timelineEl.innerHTML = `
+        <div class="opp-loading-state" aria-live="polite">
+          <span class="auth-spinner" aria-hidden="true"></span>
+          <span>Carregando histórico…</span>
+        </div>
+      `;
+      return;
+    }
+
+    historyCountEl.textContent = String(interactionsCache.length);
+
+    if (interactionsCache.length === 0) {
+      timelineEl.classList.remove('has-items');
+      timelineEl.innerHTML =
+        '<p class="drawer-empty-note">Nenhuma interação registrada ainda.</p>';
+      return;
+    }
+
+    timelineEl.classList.add('has-items');
+    timelineEl.innerHTML = interactionsCache
+      .map((item) => {
+        const meta = EVENT_TYPE_META[item.event_type] || {
+          label: item.event_type || 'Evento',
+          tone: 'system',
+        };
+        const actorName = item.actor
+          ? `${item.actor.first_name || ''} ${item.actor.last_name || ''}`.trim() || item.actor.email
+          : 'Sistema';
+        const time = formatRelativeTime(item.created_at);
+
+        return `
+          <article class="timeline-item">
+            <div class="timeline-icon tone-${escapeHtml(meta.tone)}" aria-hidden="true">
+              ${getTimelineIconSvg(item.event_type)}
+            </div>
+            <div class="timeline-card">
+              <div class="timeline-card-head">
+                <div class="timeline-card-who">
+                  <span class="timeline-actor">${escapeHtml(actorName)}</span>
+                  <span class="timeline-badge">${escapeHtml(meta.label)}</span>
+                </div>
+                <time class="timeline-time" datetime="${escapeHtml(item.created_at || '')}" title="${escapeHtml(time.full)}">${escapeHtml(time.short)}</time>
+              </div>
+              <p class="timeline-body">${escapeHtml(item.description || '')}</p>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  function renderImportSheet(opp) {
     const plan = formatPlan(opp.empresa_plano);
     if (plan.label) {
       planBadge.textContent = plan.label;
@@ -68,17 +311,10 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
     const cnpjFormatted = formatCnpj(opp.empresa_cnpj, opp.empresa_cnpj_digits);
     const city = (opp.empresa_cidade || '').trim();
 
-    const copyIconSvg = `
-      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <rect x="5.25" y="5.25" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.35" />
-        <path d="M10.75 5.25V3.75C10.75 3.2 10.3 2.75 9.75 2.75H3.75C3.2 2.75 2.75 3.2 2.75 3.75V9.75C2.75 10.3 3.2 10.75 3.75 10.75H5.25" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
-      </svg>
-    `;
-
     const metaItems = [
       `<button class="copy-chip" type="button" data-copy="${escapeHtml(opp.empresa_id_digits || idFormatted)}" title="Copiar ID">
         <span>ID ${escapeHtml(idFormatted)}</span>
-        ${copyIconSvg}
+        ${COPY_ICON_SVG}
       </button>`,
     ];
 
@@ -86,7 +322,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
       metaItems.push(
         `<button class="copy-chip" type="button" data-copy="${escapeHtml(cnpjFormatted)}" title="Copiar CNPJ">
           <span>${escapeHtml(cnpjFormatted)}</span>
-          ${copyIconSvg}
+          ${COPY_ICON_SVG}
         </button>`
       );
     }
@@ -105,7 +341,6 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
 
     metaRow.innerHTML = metaItems.join('');
 
-    // Deduplicated Contacts
     const phones = deduplicatePhones({
       mobile: opp.empresa_celular,
       registrationMobile: opp.empresa_celular_inscricao,
@@ -117,12 +352,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
 
     for (const p of phones) {
       const waBtn = p.whatsappUrl
-        ? `<a class="contact-action-btn is-whatsapp" href="${escapeHtml(p.whatsappUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir no WhatsApp" aria-label="Abrir WhatsApp para ${escapeHtml(p.value)}">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M8 2.25a5.75 5.75 0 0 0-4.96 8.65l-.79 2.85 2.93-.77A5.75 5.75 0 1 0 8 2.25Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
-              <path d="M6.2 5.95c.15-.3.32-.3.48-.3h.35c.12 0 .26.05.33.24l.42 1.02c.06.15.03.32-.08.44l-.28.32a.25.25 0 0 0-.03.28c.24.44.62.86 1.12 1.18a.25.25 0 0 0 .28-.02l.36-.34c.12-.11.29-.14.44-.08l.97.46c.18.08.23.22.22.35l-.04.35c-.03.26-.25.56-.62.66-.56.15-1.45.06-2.45-.58-1.02-.65-1.7-1.6-1.88-2.32-.16-.62.08-1.26.38-1.66Z" fill="currentColor" />
-            </svg>
-          </a>`
+        ? `<a class="contact-action-btn is-whatsapp" href="${escapeHtml(p.whatsappUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir no WhatsApp" aria-label="Abrir WhatsApp para ${escapeHtml(p.value)}">${WHATSAPP_ICON_SVG}</a>`
         : '';
 
       contactRows.push(`
@@ -134,7 +364,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
           <div class="contact-row-actions">
             ${waBtn}
             <button class="contact-action-btn" type="button" data-copy="${escapeHtml(p.value)}" title="Copiar telefone" aria-label="Copiar ${escapeHtml(p.value)}">
-              ${copyIconSvg}
+              ${COPY_ICON_SVG}
             </button>
           </div>
         </div>
@@ -149,14 +379,9 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
             <span class="contact-tag">${escapeHtml(em.tag)}</span>
           </div>
           <div class="contact-row-actions">
-            <a class="contact-action-btn" href="mailto:${encodeURIComponent(em.value)}" title="Enviar e-mail" aria-label="Enviar e-mail para ${escapeHtml(em.value)}">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <rect x="2.25" y="3.5" width="11.5" height="9" rx="1.75" stroke="currentColor" stroke-width="1.35" />
-                <path d="M2.75 4.5 8 8.5l5.25-4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </a>
+            <a class="contact-action-btn" href="mailto:${encodeURIComponent(em.value)}" title="Enviar e-mail" aria-label="Enviar e-mail para ${escapeHtml(em.value)}">${MAIL_ICON_SVG}</a>
             <button class="contact-action-btn" type="button" data-copy="${escapeHtml(em.value)}" title="Copiar e-mail" aria-label="Copiar ${escapeHtml(em.value)}">
-              ${copyIconSvg}
+              ${COPY_ICON_SVG}
             </button>
           </div>
         </div>
@@ -168,7 +393,6 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
         ? contactRows.join('')
         : '<p class="drawer-empty-note">Nenhum contato informado na planilha.</p>';
 
-    // Stores & Logistics
     const stores = parseStores(opp.lojas_utilizadas);
     storesWrap.innerHTML =
       stores.length > 0
@@ -181,7 +405,6 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
         ? logistics.map((l) => `<span class="drawer-chip">${escapeHtml(l)}</span>`).join('')
         : '<span class="drawer-empty-note">Não informado</span>';
 
-    // Origin info
     const importedDate = formatShortDate(opp.created_at);
     const createdByName = opp.created_by
       ? `${opp.created_by.first_name || ''} ${opp.created_by.last_name || ''}`.trim()
@@ -192,23 +415,62 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
         ? `Adicionada em ${importedDate}`
         : '';
 
-    // Editable work fields
     populateOwnerSelect(opp.owner_user_id);
     notesInput.value = opp.notes || '';
-    setStatus('');
-    saveBtn.disabled = false;
-    saveBtn.textContent = 'Salvar';
+  }
+
+  async function refreshDetails(opportunityId) {
+    const token = ++activeRequestToken;
+    try {
+      const details = await api.getDetails(opportunityId);
+      if (token !== activeRequestToken || !activeOpportunity || activeOpportunity.id !== opportunityId) {
+        return;
+      }
+
+      if (details.opportunity) {
+        activeOpportunity = details.opportunity;
+        renderImportSheet(details.opportunity);
+        onUpdated?.(details.opportunity);
+      }
+      extraContactsCache = details.contacts;
+      interactionsCache = details.interactions;
+      renderExtraContacts();
+      renderTimeline({ isLoading: false });
+    } catch (err) {
+      if (token !== activeRequestToken) return;
+      renderTimeline({ isLoading: false });
+      setStatus(err.message || 'Erro ao carregar detalhes.', true);
+    }
   }
 
   function open(opp) {
     if (!opp) return;
-    renderDrawer(opp);
+    activeOpportunity = opp;
+    extraContactsCache = [];
+    interactionsCache = [];
+    setActiveSheet('work');
+    setActiveEventType('whatsapp');
+    toggleExtraContactForm(false);
+    interactionDescInput.value = '';
+    setStatus('');
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Salvar alterações';
+
+    renderImportSheet(opp);
+    renderExtraContacts();
+    renderTimeline({ isLoading: true });
     backdrop.classList.remove('is-hidden');
+
+    refreshDetails(opp.id);
   }
 
   function close() {
+    activeRequestToken++;
     backdrop.classList.add('is-hidden');
     activeOpportunity = null;
+    extraContactsCache = [];
+    interactionsCache = [];
+    toggleExtraContactForm(false);
     setStatus('');
   }
 
@@ -224,8 +486,45 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
     }
   });
 
-  // One-click copy delegation inside Drawer
+  tabsNav.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sheet-tab]');
+    if (!btn) return;
+    setActiveSheet(btn.dataset.sheetTab);
+  });
+
+  interactionTypesWrap.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-event-type]');
+    if (!btn) return;
+    setActiveEventType(btn.dataset.eventType);
+    interactionDescInput.focus();
+  });
+
+  toggleContactFormBtn.addEventListener('click', () => {
+    const isHidden = extraContactForm.classList.contains('is-hidden');
+    toggleExtraContactForm(isHidden);
+  });
+
+  cancelContactBtn.addEventListener('click', () => toggleExtraContactForm(false));
+
+  // One-click copy & contact deletion delegation
   backdrop.addEventListener('click', async (e) => {
+    const delBtn = e.target.closest('[data-delete-contact-id]');
+    if (delBtn && activeOpportunity) {
+      const contactId = Number(delBtn.dataset.deleteContactId);
+      if (!contactId) return;
+      delBtn.disabled = true;
+      try {
+        await api.deleteContact(activeOpportunity.id, contactId);
+        extraContactsCache = extraContactsCache.filter((c) => c.id !== contactId);
+        renderExtraContacts();
+        setStatus('Contato removido.');
+      } catch (err) {
+        delBtn.disabled = false;
+        setStatus(err.message || 'Erro ao remover contato.', true);
+      }
+      return;
+    }
+
     const copyBtn = e.target.closest('[data-copy]');
     if (!copyBtn) return;
 
@@ -244,6 +543,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
     }, 1500);
   });
 
+  // Save owner + notes (Folha 2)
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!activeOpportunity || isSaving) return;
@@ -266,12 +566,98 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
       activeOpportunity = updated;
       onUpdated?.(updated);
       setStatus('Alterações salvas.');
+      refreshDetails(updated.id);
     } catch (err) {
       setStatus(err.message || 'Erro ao salvar.', true);
     } finally {
       isSaving = false;
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Salvar';
+      saveBtn.textContent = 'Salvar alterações';
+    }
+  });
+
+  // Create extra contact (Folha 2)
+  extraContactForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeOpportunity || isSavingContact) return;
+
+    const name = contactNameInput.value.trim();
+    if (!name) {
+      setStatus('Informe o nome do contato.', true);
+      contactNameInput.focus();
+      return;
+    }
+
+    isSavingContact = true;
+    saveContactBtn.disabled = true;
+    saveContactBtn.textContent = 'Salvando…';
+    setStatus('');
+
+    try {
+      const contact = await api.createContact(activeOpportunity.id, {
+        name,
+        role: contactRoleInput.value.trim() || null,
+        phone: contactPhoneInput.value.trim() || null,
+        email: contactEmailInput.value.trim() || null,
+      });
+
+      extraContactsCache = [contact, ...extraContactsCache];
+      renderExtraContacts();
+      toggleExtraContactForm(false);
+      setStatus('Contato adicionado.');
+      refreshDetails(activeOpportunity.id);
+    } catch (err) {
+      setStatus(err.message || 'Erro ao adicionar contato.', true);
+    } finally {
+      isSavingContact = false;
+      saveContactBtn.disabled = false;
+      saveContactBtn.textContent = 'Adicionar contato';
+    }
+  });
+
+  // Create manual interaction (Folha 2 -> Folha 3)
+  async function submitInteraction() {
+    if (!activeOpportunity || isSavingInteraction) return;
+    const description = interactionDescInput.value.trim();
+    if (!description) {
+      setStatus('Escreva o resumo da interação para registrar.', true);
+      interactionDescInput.focus();
+      return;
+    }
+
+    isSavingInteraction = true;
+    interactionSubmitBtn.disabled = true;
+    interactionSubmitBtn.textContent = 'Registrando…';
+    setStatus('');
+
+    try {
+      const interaction = await api.createInteraction(activeOpportunity.id, {
+        event_type: activeEventType,
+        description,
+      });
+
+      interactionsCache = [interaction, ...interactionsCache];
+      renderTimeline({ isLoading: false });
+      interactionDescInput.value = '';
+      setStatus('Interação registrada no histórico.');
+    } catch (err) {
+      setStatus(err.message || 'Erro ao registrar interação.', true);
+    } finally {
+      isSavingInteraction = false;
+      interactionSubmitBtn.disabled = false;
+      interactionSubmitBtn.textContent = 'Registrar';
+    }
+  }
+
+  interactionForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitInteraction();
+  });
+
+  interactionDescInput.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      submitInteraction();
     }
   });
 

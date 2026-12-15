@@ -55,9 +55,13 @@ Todos os endpoints executam em **Node.js Web Fetch Handler** na região `gru1` (
 | [`api/users.js`](../api/users.js) | `GET/POST/PATCH/DELETE` | `Bearer <JWT>` | CRUD de `public.users` sob o JWT do usuário + RLS (`Cache-Control: no-store`). |
 | [`api/opportunities/lookup.js`](../api/opportunities/lookup.js) | `GET` | `Bearer <JWT>` | Consulta sob demanda na planilha via Google Sheets API v4 (`api/_lib/sheets.js`) por ID ou CNPJ + marca `already_imported` contra `public.opportunities`. |
 | [`api/opportunities/index.js`](../api/opportunities/index.js) | `GET/POST/PATCH` | `Bearer <JWT>` | Lista oportunidades, cria 1× (re-consultando a planilha no servidor antes de gravar) e atualiza `notes` / `owner_user_id`. |
+| [`api/opportunities/[id].js`](../api/opportunities/%5Bid%5D.js) | `GET/PATCH` | `Bearer <JWT>` | Single-fetch com embedding PostgREST (`opportunity`, `contacts`, `interactions`) para o modal de 3 folhas e atualização de `notes` / `owner_user_id`. |
+| [`api/opportunities/[id]/contacts.js`](../api/opportunities/%5Bid%5D/contacts.js) | `POST/DELETE` | `Bearer <JWT>` | Cadastra e remove contatos adicionais encontrados na empresa (dispara evento `contact_added` via trigger). |
+| [`api/opportunities/[id]/interactions.js`](../api/opportunities/%5Bid%5D/interactions.js) | `POST` | `Bearer <JWT>` | Registra interações manuais (`whatsapp`, `call`, `email`, `meeting`, `note`) na timeline vertical. |
 
 ### Helpers Compartilhados
 - [`api/_lib/auth.js`](../api/_lib/auth.js): fast-fail local de JWT + `Promise.all` em GoTrue (`/auth/v1/user`) e PostgREST (`/rest/v1/users`) com checagem estrita de sessão e allowlist.
+- [`api/_lib/opportunities.js`](../api/_lib/opportunities.js): seletores PostgREST, hidratação em memória de usuários e validadores compartilhados pelos endpoints `/api/opportunities/*`.
 - [`api/_lib/sheets.js`](../api/_lib/sheets.js): cliente nativo Node.js (`crypto` JWT RS256, zero dependências extras) para **Google Sheets API v4** via Service Account (`GOOGLE_SHEETS_SPREADSHEET_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON` ou `EMAIL`/`PRIVATE_KEY`), com cache de índice `A2:B` em memória (5 min) + `batchGet` apenas das linhas encontradas (`A{row}:L{row}`).
 
 ### Telemetria (Vercel Custom Metrics)
@@ -83,6 +87,11 @@ Definida em [`20261214194330_create_opportunities_table.sql`](../supabase/migrat
 - **Unicidade estrita por `empresa_id_digits`** (`UNIQUE`), permitindo múltiplos IDs sob um mesmo CNPJ.
 - Snapshot das 12 colunas originais da planilha + `notes` (`<= 4000`), `owner_user_id`, `created_by_user_id`, `source_row_number`, `created_at` e `updated_at` (trigger `private.set_updated_at()`).
 - **RLS Zero-Trust:** `anon` e `PUBLIC` revogados; `authenticated` limitado a `SELECT`, `INSERT` e `UPDATE` validados por `(select private.is_registered_user())`.
+
+### Tabelas `public.opportunity_contacts` & `public.opportunity_interactions`
+Definidas em [`20261215142920_add_opportunity_contacts_and_interactions.sql`](../supabase/migrations/20261215142920_add_opportunity_contacts_and_interactions.sql):
+- **`opportunity_contacts`**: contatos adicionais descobertos na empresa (`name`, `role`, `phone`, `email`, `created_by_user_id`) vinculados por FK `ON DELETE CASCADE` e protegidos por RLS Zero-Trust.
+- **`opportunity_interactions`**: timeline vertical append-only (`SELECT` e `INSERT` apenas para `source = 'manual'`); eventos `source = 'system'` (`imported`, `owner_changed`, `notes_updated`, `contact_added`) são gravados atomicamente por triggers `SECURITY DEFINER`.
 
 ---
 

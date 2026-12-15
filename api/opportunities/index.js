@@ -1,81 +1,14 @@
 import { metric } from '@vercel/functions';
 import { authenticateRequest, buildUserHeaders } from '../_lib/auth.js';
 import { lookupCompaniesInSheets, onlyDigits } from '../_lib/sheets.js';
-
-const NO_STORE = { 'Cache-Control': 'no-store' };
-
-const OPPORTUNITY_SELECT = [
-  'id',
-  'empresa_id',
-  'empresa_id_digits',
-  'empresa_cnpj',
-  'empresa_cnpj_digits',
-  'empresa_nome',
-  'empresa_cidade',
-  'empresa_email',
-  'email_usuario_admin',
-  'empresa_fone',
-  'empresa_celular',
-  'empresa_celular_inscricao',
-  'empresa_plano',
-  'lojas_utilizadas',
-  'plataformas_logisticas_utilizadas',
-  'notes',
-  'owner_user_id',
-  'created_by_user_id',
-  'source_row_number',
-  'created_at',
-  'updated_at',
-].join(',');
-
-function buildUsersMap(users) {
-  const map = new Map();
-  if (Array.isArray(users)) {
-    for (const u of users) {
-      map.set(u.id, {
-        id: u.id,
-        first_name: u.first_name,
-        last_name: u.last_name,
-        email: u.email,
-      });
-    }
-  }
-  return map;
-}
-
-function attachUsers(row, usersMap) {
-  if (!row) return row;
-  return {
-    ...row,
-    owner: row.owner_user_id ? usersMap.get(row.owner_user_id) || null : null,
-    created_by: row.created_by_user_id ? usersMap.get(row.created_by_user_id) || null : null,
-  };
-}
-
-function parseNotes(value) {
-  if (value === undefined) return { provided: false, value: '' };
-  if (typeof value !== 'string') {
-    return { error: 'Formato inválido para notas.' };
-  }
-  if (value.length > 4000) {
-    return { error: 'As notas podem ter no máximo 4.000 caracteres.' };
-  }
-  return { provided: true, value };
-}
-
-function parseOwnerId(value, usersMap, { allowNull = true } = {}) {
-  if (value === undefined) return { provided: false, value: undefined };
-  if (value === null || value === '') {
-    return allowNull
-      ? { provided: true, value: null }
-      : { error: 'Responsável inválido.' };
-  }
-  const num = Number(value);
-  if (!Number.isInteger(num) || num <= 0 || !usersMap.has(num)) {
-    return { error: 'Responsável selecionado não encontrado.' };
-  }
-  return { provided: true, value: num };
-}
+import {
+  attachUsers,
+  buildUsersMap,
+  NO_STORE,
+  OPPORTUNITY_SELECT,
+  parseNotes,
+  parseOwnerId,
+} from '../_lib/opportunities.js';
 
 export default {
   async fetch(request) {

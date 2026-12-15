@@ -394,72 +394,154 @@
   </div>
 
   <!-- =======================================================================
-       Slide-over Drawer — Trabalho da Oportunidade (Sem estágios)
+       Modal Centralizado Amplo (3 Folhas) — Dados, Inserções e Histórico
        ======================================================================= -->
   <div id="opp-drawer-backdrop" class="opp-drawer-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="opp-drawer-title">
-    <aside class="opp-drawer">
-      <header class="opp-drawer-header">
-        <div class="opp-drawer-header-top">
-          <span id="opp-drawer-plan" class="plan-pill is-hidden"></span>
-          <button id="close-opp-drawer-btn" class="icon-close-btn" type="button" aria-label="Fechar painel">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-          </button>
+    <section class="opp-modal" data-active-sheet="work">
+      <header class="opp-modal-header">
+        <div class="opp-modal-identity">
+          <div class="opp-modal-title-row">
+            <h2 id="opp-drawer-title" class="opp-drawer-title"></h2>
+            <span id="opp-drawer-plan" class="plan-pill is-hidden"></span>
+          </div>
+          <div id="opp-drawer-meta" class="opp-drawer-meta"></div>
         </div>
 
-        <h2 id="opp-drawer-title" class="opp-drawer-title"></h2>
-        <div id="opp-drawer-meta" class="opp-drawer-meta"></div>
+        <button id="close-opp-drawer-btn" class="icon-close-btn" type="button" aria-label="Fechar painel">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
       </header>
 
-      <div class="opp-drawer-body">
-        <section class="drawer-section" aria-label="Contatos">
-          <h3 class="drawer-section-title">Contatos</h3>
-          <div id="opp-drawer-contacts" class="drawer-contacts-list"></div>
-        </section>
+      <nav id="opp-modal-tabs" class="opp-modal-tabs" aria-label="Seções da oportunidade">
+        <button class="opp-modal-tab" type="button" data-sheet-tab="import">Dados</button>
+        <button class="opp-modal-tab is-active" type="button" data-sheet-tab="work">Trabalho</button>
+        <button class="opp-modal-tab" type="button" data-sheet-tab="history">Histórico</button>
+      </nav>
 
-        <section class="drawer-section" aria-label="Canais de venda e logística">
-          <h3 class="drawer-section-title">Operação</h3>
-          <div class="drawer-subgroup">
-            <span class="drawer-subgroup-label">Canais de venda</span>
-            <div id="opp-drawer-stores" class="drawer-chips-wrap"></div>
+      <div class="opp-modal-body">
+        <!-- Folha 1: Dados da importação -->
+        <section class="opp-sheet opp-sheet-import" data-sheet="import" aria-label="Dados da importação">
+          <div class="sheet-header">
+            <h3 class="sheet-title">Dados da importação</h3>
           </div>
-          <div class="drawer-subgroup">
-            <span class="drawer-subgroup-label">Logística</span>
-            <div id="opp-drawer-logistics" class="drawer-chips-wrap"></div>
-          </div>
-        </section>
-
-        <section class="drawer-section" aria-label="Trabalho">
-          <h3 class="drawer-section-title">Trabalho</h3>
-          <form id="opp-drawer-form" class="drawer-work-form" novalidate>
-            <div class="field-group">
-              <label for="opp-drawer-owner" class="field-label">Responsável</label>
-              <select id="opp-drawer-owner" class="field-input drawer-select"></select>
+          <div class="sheet-scroll">
+            <div class="drawer-section">
+              <h4 class="drawer-section-title">Contatos da planilha</h4>
+              <div id="opp-drawer-contacts" class="drawer-contacts-list"></div>
             </div>
 
-            <div class="field-group">
-              <label for="opp-drawer-notes" class="field-label">Notas</label>
-              <textarea
-                id="opp-drawer-notes"
-                class="field-input drawer-textarea"
-                maxlength="4000"
-                placeholder="Registre contexto, próximos passos ou observações sobre esta empresa..."
-              ></textarea>
+            <div class="drawer-section">
+              <h4 class="drawer-section-title">Operação</h4>
+              <div class="drawer-subgroup">
+                <span class="drawer-subgroup-label">Canais de venda</span>
+                <div id="opp-drawer-stores" class="drawer-chips-wrap"></div>
+              </div>
+              <div class="drawer-subgroup">
+                <span class="drawer-subgroup-label">Logística</span>
+                <div id="opp-drawer-logistics" class="drawer-chips-wrap"></div>
+              </div>
             </div>
-          </form>
-          <p id="opp-drawer-origin" class="drawer-origin-note"></p>
+
+            <p id="opp-drawer-origin" class="drawer-origin-note"></p>
+          </div>
+        </section>
+
+        <!-- Folha 2: Inserções & Trabalho -->
+        <section class="opp-sheet opp-sheet-work is-sheet-active" data-sheet="work" aria-label="Inserções e trabalho">
+          <div class="sheet-header">
+            <h3 class="sheet-title">Inserções &amp; Trabalho</h3>
+          </div>
+          <div class="sheet-scroll">
+            <form id="opp-drawer-form" class="drawer-work-form" novalidate>
+              <div class="field-group">
+                <label for="opp-drawer-owner" class="field-label">Responsável</label>
+                <select id="opp-drawer-owner" class="field-input drawer-select"></select>
+              </div>
+
+              <div class="field-group">
+                <label for="opp-drawer-notes" class="field-label">Anotações</label>
+                <textarea
+                  id="opp-drawer-notes"
+                  class="field-input drawer-textarea"
+                  maxlength="4000"
+                  placeholder="Registre contexto, próximos passos ou observações sobre esta empresa..."
+                ></textarea>
+              </div>
+            </form>
+
+            <div class="drawer-section">
+              <div class="sheet-section-row">
+                <h4 class="drawer-section-title">Contatos encontrados</h4>
+                <button id="opp-toggle-contact-form-btn" class="inline-action-btn" type="button">
+                  + Adicionar contato
+                </button>
+              </div>
+
+              <form id="opp-extra-contact-form" class="extra-contact-form is-hidden" novalidate>
+                <div class="extra-contact-grid">
+                  <input id="opp-contact-name" class="field-input input-compact" type="text" maxlength="160" placeholder="Nome *" required />
+                  <input id="opp-contact-role" class="field-input input-compact" type="text" maxlength="120" placeholder="Cargo / papel" />
+                  <input id="opp-contact-phone" class="field-input input-compact" type="text" maxlength="40" placeholder="Telefone / WhatsApp" />
+                  <input id="opp-contact-email" class="field-input input-compact" type="email" maxlength="254" placeholder="E-mail" />
+                </div>
+                <div class="extra-contact-actions">
+                  <button id="opp-cancel-contact-btn" class="btn-secondary btn-compact" type="button">Cancelar</button>
+                  <button id="opp-save-contact-btn" class="btn-primary btn-compact" type="submit">Adicionar contato</button>
+                </div>
+              </form>
+
+              <div id="opp-extra-contacts-list" class="drawer-contacts-list"></div>
+            </div>
+
+            <div class="drawer-section">
+              <h4 class="drawer-section-title">Registrar interação</h4>
+              <form id="opp-interaction-form" class="interaction-composer" novalidate>
+                <div id="opp-interaction-types" class="interaction-type-pills" role="radiogroup" aria-label="Tipo de interação">
+                  <button class="type-pill is-active" type="button" data-event-type="whatsapp" aria-pressed="true">WhatsApp</button>
+                  <button class="type-pill" type="button" data-event-type="call" aria-pressed="false">Ligação</button>
+                  <button class="type-pill" type="button" data-event-type="email" aria-pressed="false">E-mail</button>
+                  <button class="type-pill" type="button" data-event-type="meeting" aria-pressed="false">Reunião</button>
+                  <button class="type-pill" type="button" data-event-type="note" aria-pressed="false">Nota</button>
+                </div>
+
+                <textarea
+                  id="opp-interaction-desc"
+                  class="interaction-textarea"
+                  maxlength="4000"
+                  placeholder="Registre o resumo da conversa ou próximo passo… (⌘/Ctrl + Enter)"
+                ></textarea>
+
+                <div class="interaction-composer-footer">
+                  <span class="composer-shortcut">⌘↵ para registrar</span>
+                  <button id="opp-interaction-submit-btn" class="btn-primary btn-compact" type="submit">Registrar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- Folha 3: Histórico (Timeline Vertical) -->
+        <section class="opp-sheet opp-sheet-history" data-sheet="history" aria-label="Histórico de interações">
+          <div class="sheet-header">
+            <h3 class="sheet-title">Histórico</h3>
+            <span id="opp-history-count" class="count-pill">0</span>
+          </div>
+          <div class="sheet-scroll">
+            <div id="opp-timeline" class="opp-timeline"></div>
+          </div>
         </section>
       </div>
 
-      <footer class="opp-drawer-footer">
+      <footer class="opp-modal-footer">
         <span id="opp-drawer-status" class="drawer-status-text" aria-live="polite"></span>
         <div class="opp-drawer-footer-actions">
           <button id="opp-drawer-cancel-btn" class="btn-secondary" type="button">Fechar</button>
-          <button id="opp-drawer-save-btn" class="btn-primary" type="submit" form="opp-drawer-form">Salvar</button>
+          <button id="opp-drawer-save-btn" class="btn-primary" type="submit" form="opp-drawer-form">Salvar alterações</button>
         </div>
       </footer>
-    </aside>
+    </section>
   </div>
 </body>
 </html>
