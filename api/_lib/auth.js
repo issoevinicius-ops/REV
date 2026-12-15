@@ -1,3 +1,22 @@
+export const VALID_MODULES = ['opportunities', 'settings'];
+const VALID_MODULE_SET = new Set(VALID_MODULES);
+
+export function normalizeAllowedModules(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      const mod = item.trim();
+      if (VALID_MODULE_SET.has(mod)) seen.add(mod);
+    }
+  }
+  return [...seen];
+}
+
+export function hasModuleAccess(user, moduleName) {
+  return Array.isArray(user?.allowed_modules) && user.allowed_modules.includes(moduleName);
+}
+
 export function getSupabaseConfig() {
   const url =
     process.env.SUPABASE_URL ||
@@ -74,10 +93,13 @@ export async function authenticateRequest(request) {
   // Run GoTrue session validation and RLS-protected allowlist query in parallel
   const [authRes, usersRes] = await Promise.all([
     fetch(`${supabaseUrl}/auth/v1/user`, { method: 'GET', headers }),
-    fetch(`${supabaseUrl}/rest/v1/users?select=id,first_name,last_name,email&order=id.asc`, {
-      method: 'GET',
-      headers,
-    }),
+    fetch(
+      `${supabaseUrl}/rest/v1/users?select=id,first_name,last_name,email,allowed_modules&order=id.asc`,
+      {
+        method: 'GET',
+        headers,
+      }
+    ),
   ]);
 
   // Strict evaluation order: always validate GoTrue authUser BEFORE reading usersRes
@@ -131,10 +153,15 @@ export async function authenticateRequest(request) {
     };
   }
 
-  const rows = await usersRes.json().catch(() => []);
-  const currentUser = Array.isArray(rows)
-    ? rows.find((u) => (u.email || '').trim().toLowerCase() === email)
-    : null;
+  const rawRows = await usersRes.json().catch(() => []);
+  const rows = Array.isArray(rawRows)
+    ? rawRows.map((u) => ({
+        ...u,
+        allowed_modules: normalizeAllowedModules(u.allowed_modules),
+      }))
+    : [];
+
+  const currentUser = rows.find((u) => (u.email || '').trim().toLowerCase() === email) || null;
 
   if (!currentUser) {
     return {

@@ -1,5 +1,5 @@
 import { metric } from '@vercel/functions';
-import { authenticateRequest, buildUserHeaders } from '../_lib/auth.js';
+import { authenticateRequest, buildUserHeaders, hasModuleAccess } from '../_lib/auth.js';
 import { lookupCompaniesInSheets, onlyDigits } from '../_lib/sheets.js';
 import {
   attachUsers,
@@ -28,6 +28,14 @@ export default {
         return Response.json(
           { error: auth.error },
           { status: auth.status, headers: NO_STORE }
+        );
+      }
+
+      if (!hasModuleAccess(auth.currentUser, 'opportunities')) {
+        metric('opportunities.operations', 1, { operation, outcome: 'forbidden' });
+        return Response.json(
+          { error: 'Você não tem permissão para acessar o módulo Oportunidades.' },
+          { status: 403, headers: NO_STORE }
         );
       }
 

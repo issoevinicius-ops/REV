@@ -1,9 +1,17 @@
 import { metric } from '@vercel/functions';
-import { authenticateRequest, buildUserHeaders } from './_lib/auth.js';
+import {
+  authenticateRequest,
+  buildUserHeaders,
+  hasModuleAccess,
+  normalizeAllowedModules,
+  VALID_MODULES,
+} from './_lib/auth.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
+const USER_SELECT = 'id,first_name,last_name,email,allowed_modules';
+const VALID_MODULE_SET = new Set(VALID_MODULES);
 
-function validateUserPayload(payload) {
+function validateUserPayload(payload, { isCreate = false } = {}) {
   const firstName = typeof payload?.first_name === 'string' ? payload.first_name.trim() : '';
   const lastName = typeof payload?.last_name === 'string' ? payload.last_name.trim() : '';
   const email = typeof payload?.email === 'string' ? payload.email.trim().toLowerCase() : '';
@@ -18,13 +26,31 @@ function validateUserPayload(payload) {
     return { error: 'Informe um e-mail válido.' };
   }
 
-  return {
-    data: {
-      first_name: firstName,
-      last_name: lastName,
-      email,
-    },
+  let allowedModules;
+  if (payload?.allowed_modules !== undefined) {
+    if (!Array.isArray(payload.allowed_modules)) {
+      return { error: 'Permissões de módulo inválidas.' };
+    }
+    for (const item of payload.allowed_modules) {
+      if (typeof item !== 'string' || !VALID_MODULE_SET.has(item.trim())) {
+        return { error: 'Permissões de módulo inválidas.' };
+      }
+    }
+    allowedModules = normalizeAllowedModules(payload.allowed_modules);
+  } else if (isCreate) {
+    allowedModules = ['opportunities'];
+  }
+
+  const data = {
+    first_name: firstName,
+    last_name: lastName,
+    email,
   };
+  if (allowedModules !== undefined) {
+    data.allowed_modules = allowedModules;
+  }
+
+  return { data };
 }
 
 export default {
@@ -56,16 +82,24 @@ export default {
         return Response.json({ users }, { status: 200, headers: NO_STORE });
       }
 
+      if (!hasModuleAccess(currentUser, 'settings')) {
+        metric('users.operations', 1, { operation, outcome: 'forbidden' });
+        return Response.json(
+          { error: 'Você não tem permissão para gerenciar usuários.' },
+          { status: 403, headers: NO_STORE }
+        );
+      }
+
       if (method === 'POST') {
         const body = await request.json().catch(() => null);
-        const parsed = validateUserPayload(body);
+        const parsed = validateUserPayload(body, { isCreate: true });
         if (parsed.error) {
           metric('users.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json({ error: parsed.error }, { status: 400, headers: NO_STORE });
         }
 
         const res = await fetch(
-          `${supabaseUrl}/rest/v1/users?select=id,first_name,last_name,email`,
+          `${supabaseUrl}/rest/v1/users?select=${USER_SELECT}`,
           {
             method: 'POST',
             headers: buildUserHeaders(supabaseKey, accessToken, {
@@ -93,11 +127,11 @@ export default {
         }
 
         const rows = await res.json();
+        const created = rows[0] || parsed.data;
+        created.allowed_modules = normalizeAllowedModules(created.allowed_modules);
+
         metric('users.operations', 1, { operation, outcome: 'success' });
-        return Response.json(
-          { user: rows[0] || parsed.data },
-          { status: 201, headers: NO_STORE }
-        );
+        return Response.json({ user: created }, { status: 201, headers: NO_STORE });
       }
 
       if (method === 'PATCH') {
@@ -111,14 +145,26 @@ export default {
           );
         }
 
-        const parsed = validateUserPayload(body);
+        const parsed = validateUserPayload(body, { isCreate: false });
         if (parsed.error) {
           metric('users.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json({ error: parsed.error }, { status: 400, headers: NO_STORE });
         }
 
+        if (
+          id === currentUser.id &&
+          parsed.data.allowed_modules !== undefined &&
+          !parsed.data.allowed_modules.includes('settings')
+        ) {
+          metric('users.operations', 1, { operation, outcome: 'forbidden' });
+          return Response.json(
+            { error: 'Você não pode remover sua própria permissão de Configurações.' },
+            { status: 403, headers: NO_STORE }
+          );
+        }
+
         const res = await fetch(
-          `${supabaseUrl}/rest/v1/users?id=eq.${id}&select=id,first_name,last_name,email`,
+          `${supabaseUrl}/rest/v1/users?id=eq.${id}&select=${USER_SELECT}`,
           {
             method: 'PATCH',
             headers: buildUserHeaders(supabaseKey, accessToken, {
@@ -154,8 +200,11 @@ export default {
           );
         }
 
+        const updated = rows[0];
+        updated.allowed_modules = normalizeAllowedModules(updated.allowed_modules);
+
         metric('users.operations', 1, { operation, outcome: 'success' });
-        return Response.json({ user: rows[0] }, { status: 200, headers: NO_STORE });
+        return Response.json({ user: updated }, { status: 200, headers: NO_STORE });
       }
 
       if (method === 'DELETE') {

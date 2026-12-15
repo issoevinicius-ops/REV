@@ -79,7 +79,7 @@ Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../pa
 Banco gerenciado no projeto **`REV`** (`sa-east-1`, PostgreSQL `17.12`), com histórico de migrations espelhado em [`supabase/migrations/`](../supabase/migrations/).
 
 ### Tabela `public.users`
-Definida em [`20261213170731_create_users_table.sql`](../supabase/migrations/20261213170731_create_users_table.sql) e endurecida por [`20261214160405_harden_users_rls.sql`](../supabase/migrations/20261214160405_harden_users_rls.sql) e [`20261214161704_enable_email_otp_rls.sql`](../supabase/migrations/20261214161704_enable_email_otp_rls.sql).
+Definida em [`20261213170731_create_users_table.sql`](../supabase/migrations/20261213170731_create_users_table.sql) e endurecida por [`20261214160405_harden_users_rls.sql`](../supabase/migrations/20261214160405_harden_users_rls.sql), [`20261214161704_enable_email_otp_rls.sql`](../supabase/migrations/20261214161704_enable_email_otp_rls.sql) e [`20261215190435_add_user_allowed_modules.sql`](../supabase/migrations/20261215190435_add_user_allowed_modules.sql) (permissões por módulo `allowed_modules text[]` validadas por `private.has_module_access()`).
 
 ### Tabela `public.opportunities`
 Definida em [`20261214194330_create_opportunities_table.sql`](../supabase/migrations/20261214194330_create_opportunities_table.sql):

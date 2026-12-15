@@ -275,17 +275,34 @@
                     <th scope="col">Nome</th>
                     <th scope="col">Sobrenome</th>
                     <th scope="col">Email</th>
+                    <th scope="col">Acesso</th>
                     <th scope="col" class="col-actions"><span class="sr-only">Ações</span></th>
                   </tr>
                 </thead>
                 <tbody id="users-tbody">
                   <tr>
-                    <td colspan="4" class="table-state-cell">Carregando usuários...</td>
+                    <td colspan="5" class="table-state-cell">Carregando usuários...</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- Empty State when user has 0 allowed modules -->
+      <section id="no-modules-state" class="no-modules-state is-hidden" aria-label="Sem módulos liberados">
+        <div class="no-modules-card">
+          <div class="no-modules-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="11" width="16" height="9" rx="2.5" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+          </div>
+          <h2 class="no-modules-title">Nenhum módulo liberado</h2>
+          <p class="no-modules-copy">
+            Sua conta está ativa, mas ainda não possui acesso aos módulos. Solicite a liberação a um administrador.
+          </p>
         </div>
       </section>
     </main>
@@ -346,6 +363,53 @@
             required
           />
         </div>
+
+        <fieldset class="field-group module-access-fieldset">
+          <legend class="field-label">Módulos de acesso</legend>
+          <div class="module-access-list">
+            <label class="module-check-row">
+              <input
+                id="chk-module-opportunities"
+                class="module-check-input"
+                type="checkbox"
+                name="allowed_modules"
+                value="opportunities"
+                checked
+              />
+              <span class="module-check-box" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                  <path d="M3.5 8.25 6.5 11.25 12.5 5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="module-check-copy">
+                <span class="module-check-title">Oportunidades</span>
+                <span class="module-check-desc">Visualizar e gerenciar contas e interações.</span>
+              </span>
+            </label>
+
+            <label id="row-module-settings" class="module-check-row">
+              <input
+                id="chk-module-settings"
+                class="module-check-input"
+                type="checkbox"
+                name="allowed_modules"
+                value="settings"
+              />
+              <span class="module-check-box" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                  <path d="M3.5 8.25 6.5 11.25 12.5 5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="module-check-copy">
+                <span class="module-check-title-row">
+                  <span class="module-check-title">Configurações</span>
+                  <span id="settings-lock-badge" class="module-lock-badge is-hidden">Você</span>
+                </span>
+                <span id="settings-module-desc" class="module-check-desc">Gerenciar usuários e permissões de acesso.</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
 
         <p id="form-error-msg" class="form-error is-hidden" role="alert"></p>
 

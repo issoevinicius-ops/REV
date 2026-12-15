@@ -1043,3 +1043,200 @@ button {
   color: var(--ink-tertiary);
   letter-spacing: -0.005em;
 }
+
+/* ==========================================================================
+   Module Access Checkboxes, Table Pills & No-Modules Empty State
+   ========================================================================== */
+
+.module-access-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.module-access-fieldset .field-label {
+  margin-bottom: 6px;
+}
+
+.module-access-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.module-check-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-hairline);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.module-check-row:hover {
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+.module-check-row:has(.module-check-input:checked) {
+  background: var(--tonal-active-bg);
+  border-color: rgba(11, 87, 208, 0.24);
+}
+
+.module-check-row.is-locked {
+  background: rgba(231, 239, 253, 0.55);
+  border-color: rgba(11, 87, 208, 0.14);
+  cursor: not-allowed;
+}
+
+.module-check-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.module-check-box {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1.5px solid var(--border-input);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.module-check-box svg {
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 130ms ease, transform 130ms ease;
+}
+
+.module-check-input:checked + .module-check-box {
+  background: var(--accent-bg);
+  border-color: var(--accent-bg);
+}
+
+.module-check-input:checked + .module-check-box svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.module-check-input:focus-visible + .module-check-box {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.module-check-row.is-locked .module-check-box {
+  opacity: 0.55;
+}
+
+.module-check-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.module-check-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.module-check-title {
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.25;
+  color: var(--ink-primary);
+}
+
+.module-check-desc {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-secondary);
+}
+
+.module-lock-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(11, 87, 208, 0.1);
+  color: var(--tonal-active-icon);
+}
+
+.cell-modules {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.module-pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  background: var(--tonal-active-bg);
+  color: var(--tonal-active-icon);
+}
+
+.module-pill.is-empty {
+  background: var(--bg-pill);
+  color: var(--ink-tertiary);
+}
+
+.no-modules-state {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 32px 24px;
+}
+
+.no-modules-card {
+  max-width: 340px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.no-modules-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--ink-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.no-modules-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.no-modules-copy {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}

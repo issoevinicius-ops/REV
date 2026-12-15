@@ -63,10 +63,14 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
     - Topbar passou a exibir o **nome do módulo ativo** (`Oportunidades`, `Configurações`) + contador contextual, eliminando a duplicação com o título interno da toolbar.
     - Adicionado canal de `10px` (`gap: 10px`) entre o rail lateral (`VR`) e a folha principal `.canvas-sheet`, com rail transparente integrado ao `#F2F4F7`.
     - Cards de `Oportunidades` compactados (`minmax(264px, 1fr)`, `padding: 12px 14px`, título em 1 linha com `title` no hover, até 2 chips + `+N`, ícones `12px`/`13px`), elevando a densidade para 4 colunas em `1280px+`.
-13. **Modal Centralizado Amplo (3 Folhas) — Importação, Inserções e Histórico Vertical (2026-12-15):**
+13. **Modal Centralizado Amplo (3 Folhas) — Importação, Inserções e Histórico Vertical (`7cf86a7`, 2026-12-15):**
     - Aplicadas migrations `20261215142920_add_opportunity_contacts_and_interactions` e `20261215150705_remove_planilha_wording` criando `public.opportunity_contacts` e `public.opportunity_interactions` (append-only) com triggers automáticos de timeline (`imported`, `owner_changed`, `contact_added`, sem expor o termo "planilha") e RLS Zero-Trust (`0` alertas em tabelas/RLS).
     - Criados [`api/_lib/opportunities.js`](../api/_lib/opportunities.js), [`api/opportunities/[id].js`](../api/opportunities/%5Bid%5D.js) (single-fetch PostgREST embedding), [`api/opportunities/[id]/contacts.js`](../api/opportunities/%5Bid%5D/contacts.js) e [`api/opportunities/[id]/interactions.js`](../api/opportunities/%5Bid%5D/interactions.js).
     - Substituído o slide-over drawer por modal centralizado amplo (`1240×780px` desktop, segmented tabs no tablet/mobile) com 3 folhas independentes: **Folha 1** (Dados da importação), **Folha 2** (Contatos encontrados no topo + Registrar interação com `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (Timeline vertical cronológica) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
+14. **Segurança e Visibilidade de Módulos por Usuário (2026-12-15):**
+    - Aplicada migration `20261215190435_add_user_allowed_modules` adicionando `allowed_modules text[]` em `public.users` (com backfill completo para usuários existentes), função `private.has_module_access(text)` e policies RLS por módulo em `public.users`, `public.opportunities`, `public.opportunity_contacts` e `public.opportunity_interactions` (`0` alertas em tabelas/RLS).
+    - Protegidas todas as rotas `/api/users` (`POST/PATCH/DELETE` exigem `settings`, com bloqueio de auto-remoção) e `/api/opportunities/*` (exigem `opportunities`, retornando `403` sem permissão).
+    - Adicionadas checkboxes de **Módulos de acesso** no modal de cadastro/edição de usuário, pills na tabela de Usuários, ocultação dinâmica no rail lateral e estado vazio `#no-modules-state` para usuários sem módulos liberados.
 
 ---
 

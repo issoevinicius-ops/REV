@@ -16,6 +16,11 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
   const inputFirstName = document.getElementById('input-first-name');
   const inputLastName = document.getElementById('input-last-name');
   const inputEmail = document.getElementById('input-email');
+  const chkOpportunities = document.getElementById('chk-module-opportunities');
+  const chkSettings = document.getElementById('chk-module-settings');
+  const rowModuleSettings = document.getElementById('row-module-settings');
+  const settingsLockBadge = document.getElementById('settings-lock-badge');
+  const settingsModuleDesc = document.getElementById('settings-module-desc');
   const formErrorMsg = document.getElementById('form-error-msg');
 
   let usersCache = [];
@@ -31,18 +36,38 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
     formErrorMsg.classList.remove('is-hidden');
   }
 
+  function setSettingsLock(locked) {
+    chkSettings.disabled = locked;
+    rowModuleSettings.classList.toggle('is-locked', locked);
+    settingsLockBadge.classList.toggle('is-hidden', !locked);
+    settingsModuleDesc.textContent = locked
+      ? 'Mantido ativo para evitar bloqueio do seu próprio acesso.'
+      : 'Gerenciar usuários e permissões de acesso.';
+  }
+
   function openModal(userToEdit = null) {
     showFormError('');
+    const currentUser = getCurrentUser();
+
     if (userToEdit) {
       modalTitle.textContent = 'Editar usuário';
       inputUserId.value = String(userToEdit.id);
       inputFirstName.value = userToEdit.first_name || '';
       inputLastName.value = userToEdit.last_name || '';
       inputEmail.value = userToEdit.email || '';
+
+      const modules = Array.isArray(userToEdit.allowed_modules) ? userToEdit.allowed_modules : [];
+      const isSelf = Boolean(currentUser && userToEdit.id === currentUser.id);
+      chkOpportunities.checked = modules.includes('opportunities');
+      chkSettings.checked = isSelf ? true : modules.includes('settings');
+      setSettingsLock(isSelf);
     } else {
       modalTitle.textContent = 'Novo usuário';
       inputUserId.value = '';
       userForm.reset();
+      chkOpportunities.checked = true;
+      chkSettings.checked = false;
+      setSettingsLock(false);
     }
     modalBackdrop.classList.remove('is-hidden');
     requestAnimationFrame(() => inputFirstName.focus());
@@ -50,7 +75,23 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
 
   function closeModal() {
     modalBackdrop.classList.add('is-hidden');
+    setSettingsLock(false);
     showFormError('');
+  }
+
+  function renderModulesCell(allowedModules) {
+    const modules = Array.isArray(allowedModules) ? allowedModules : [];
+    const pills = [];
+    if (modules.includes('opportunities')) {
+      pills.push('<span class="module-pill">Oportunidades</span>');
+    }
+    if (modules.includes('settings')) {
+      pills.push('<span class="module-pill">Configurações</span>');
+    }
+    if (pills.length === 0) {
+      pills.push('<span class="module-pill is-empty">Sem acesso</span>');
+    }
+    return `<div class="cell-modules">${pills.join('')}</div>`;
   }
 
   function render() {
@@ -60,7 +101,7 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
     if (usersCache.length === 0) {
       usersTbody.innerHTML = `
         <tr>
-          <td colspan="4" class="table-state-cell">Nenhum usuário cadastrado.</td>
+          <td colspan="5" class="table-state-cell">Nenhum usuário cadastrado.</td>
         </tr>
       `;
       return;
@@ -72,6 +113,7 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
         const firstName = escapeHtml(u.first_name);
         const lastName = escapeHtml(u.last_name);
         const email = escapeHtml(u.email);
+        const modulesHtml = renderModulesCell(u.allowed_modules);
         const isSelf = currentUser && u.id === currentUser.id;
         const deleteTitle = isSelf
           ? 'Você não pode excluir o usuário autenticado'
@@ -88,6 +130,7 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
             </td>
             <td>${lastName}</td>
             <td class="cell-email">${email}</td>
+            <td>${modulesHtml}</td>
             <td class="col-actions">
               <div class="row-actions">
                 <button class="row-icon-btn" type="button" data-action="edit" data-id="${u.id}" title="Editar usuário" aria-label="Editar ${firstName}">
@@ -139,7 +182,7 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
     } catch (err) {
       usersTbody.innerHTML = `
         <tr>
-          <td colspan="4" class="table-state-cell">${escapeHtml(err.message)}</td>
+          <td colspan="5" class="table-state-cell">${escapeHtml(err.message)}</td>
         </tr>
       `;
     }
@@ -183,6 +226,10 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
       return;
     }
 
+    const allowed_modules = [];
+    if (chkOpportunities.checked) allowed_modules.push('opportunities');
+    if (chkSettings.checked || chkSettings.disabled) allowed_modules.push('settings');
+
     saveUserBtn.disabled = true;
     saveUserBtn.textContent = 'Salvando...';
 
@@ -193,8 +240,8 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           isEdit
-            ? { id: Number(idVal), first_name, last_name, email }
-            : { first_name, last_name, email }
+            ? { id: Number(idVal), first_name, last_name, email, allowed_modules }
+            : { first_name, last_name, email, allowed_modules }
         ),
       });
 
