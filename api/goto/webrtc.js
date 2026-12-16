@@ -72,6 +72,7 @@ export default {
 
       if (rawAction === 'session') {
         const session = await createWebRtcSession({
+          userId: auth.currentUser.id,
           clientDeviceId: body?.deviceId,
         });
         outcome = 'success';
@@ -80,6 +81,7 @@ export default {
 
       if (rawAction === 'call') {
         const callResult = await createWebRtcCall({
+          userId: auth.currentUser.id,
           deviceId: body?.deviceId,
           organizationId: body?.organizationId,
           extensionNumber: body?.extensionNumber,
@@ -93,6 +95,7 @@ export default {
 
       if (rawAction === 'hangup') {
         const hangupResult = await hangupWebRtcCall({
+          userId: auth.currentUser.id,
           callId: body?.callId,
         });
         outcome = 'success';
@@ -214,7 +217,10 @@ export default {
             : 'Erro interno na sinalização WebRTC.'
           : err?.message || 'Não foi possível concluir a operação WebRTC.';
 
-      return Response.json({ error: message }, { status, headers: NO_STORE });
+      return Response.json(
+        { error: message, code: err?.code || null },
+        { status, headers: NO_STORE }
+      );
     } finally {
       metric('goto.webrtc', 1, { action: metricAction, outcome });
       metric('goto.webrtc_duration_ms', performance.now() - startedAt, { action: metricAction });

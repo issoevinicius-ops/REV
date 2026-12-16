@@ -97,7 +97,7 @@ function buildWhatsAppUrl(phone) {
   return `https://wa.me/${withCountry}`;
 }
 
-export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
+export function createOpportunityDrawer({ api, getUsers, onUpdated, onGoToConnected }) {
   const backdrop = document.getElementById('opp-drawer-backdrop');
   const modalEl = backdrop.querySelector('.opp-modal');
   const closeBtn = document.getElementById('close-opp-drawer-btn');
@@ -148,7 +148,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   let isSavingInteraction = false;
   let drawerSessionId = 0;
 
-  const callModal = createCallModal({ api });
+  const callModal = createCallModal({ api, onGoToConnected });
 
   function setStatus(text, options = false) {
     const isError = typeof options === 'boolean' ? options : Boolean(options?.error);

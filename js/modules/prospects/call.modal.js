@@ -1,3 +1,5 @@
+import { openGoToOAuthPopup } from './goto.oauth.js';
+
 function getOrCreateDeviceId() {
   const storageKey = 'rev_goto_device_id';
   try {
@@ -88,7 +90,7 @@ function normalizeWsEventState(msg) {
   return '';
 }
 
-export function createCallModal({ api }) {
+export function createCallModal({ api, onGoToConnected }) {
   const backdrop = document.getElementById('call-modal-backdrop');
   const avatarEl = document.getElementById('call-modal-avatar');
   const contactNameEl = document.getElementById('call-modal-contact-name');
@@ -98,6 +100,7 @@ export function createCallModal({ api }) {
   const muteBtn = document.getElementById('call-mute-btn');
   const hangupBtn = document.getElementById('call-hangup-btn');
   const closeWrap = document.getElementById('call-close-wrap');
+  const connectGoToBtn = document.getElementById('call-connect-goto-btn');
   const closeBtn = document.getElementById('call-close-btn');
   const remoteAudioEl = document.getElementById('call-remote-audio');
 
@@ -108,6 +111,7 @@ export function createCallModal({ api }) {
   let callSessionId = 0;
   let activeState = null;
   let previousFocusEl = null;
+  let lastCallParams = null;
 
   function setStatus(text, pillClass = 'is-connecting') {
     if (!statusEl) return;
@@ -116,17 +120,26 @@ export function createCallModal({ api }) {
     statusEl.className = `call-status-pill ${pillClass}`;
   }
 
-  function showError(message) {
+  function showError(message, { showConnectGoTo = false } = {}) {
     if (errorEl) {
       errorEl.textContent = message || 'Não foi possível completar a ligação.';
       errorEl.classList.remove('is-hidden');
     }
-    setStatus('Falha na ligação', 'is-error');
+    setStatus(showConnectGoTo ? 'GoTo não conectado' : 'Falha na ligação', 'is-error');
     if (avatarEl) avatarEl.classList.remove('is-ringing');
     if (muteBtn) muteBtn.disabled = true;
     if (hangupBtn) hangupBtn.disabled = true;
+    if (connectGoToBtn) {
+      connectGoToBtn.disabled = false;
+      connectGoToBtn.textContent = 'Conectar GoTo';
+      connectGoToBtn.classList.toggle('is-hidden', !showConnectGoTo);
+    }
     if (closeWrap) closeWrap.classList.remove('is-hidden');
-    closeBtn?.focus?.();
+    if (showConnectGoTo) {
+      connectGoToBtn?.focus?.();
+    } else {
+      closeBtn?.focus?.();
+    }
   }
 
   function clearError() {
@@ -222,8 +235,10 @@ export function createCallModal({ api }) {
     }
     if (avatarEl) avatarEl.classList.remove('is-ringing');
     clearError();
+    if (connectGoToBtn) connectGoToBtn.classList.add('is-hidden');
     if (closeWrap) closeWrap.classList.add('is-hidden');
     if (backdrop) backdrop.classList.add('is-hidden');
+    lastCallParams = null;
 
     const focusTarget = previousFocusEl;
     previousFocusEl = null;
@@ -251,7 +266,10 @@ export function createCallModal({ api }) {
     }, 1000);
   }
 
-  async function finalizeCall(state, { outcome, skipHangup = false, keepOpenWithError = null } = {}) {
+  async function finalizeCall(
+    state,
+    { outcome, skipHangup = false, keepOpenWithError = null, showConnectGoTo = false } = {}
+  ) {
     if (!state || state.sessionId !== callSessionId || state.ended) return;
     state.ended = true;
 
@@ -302,7 +320,7 @@ export function createCallModal({ api }) {
     if (state.sessionId !== callSessionId) return;
 
     if (keepOpenWithError) {
-      showError(keepOpenWithError);
+      showError(keepOpenWithError, { showConnectGoTo });
       return;
     }
 
@@ -414,6 +432,7 @@ export function createCallModal({ api }) {
   }
 
   async function startCall({ prospectId, phone, contactName, companyName, onInteractionLogged }) {
+    lastCallParams = { prospectId, phone, contactName, companyName, onInteractionLogged };
     const sessionId = ++callSessionId;
     if (activeState) {
       cleanupMediaAndTimers(activeState);
@@ -457,6 +476,7 @@ export function createCallModal({ api }) {
     if (contactNameEl) contactNameEl.textContent = displayName;
     if (phoneEl) phoneEl.textContent = state.phone;
     clearError();
+    if (connectGoToBtn) connectGoToBtn.classList.add('is-hidden');
     if (closeWrap) closeWrap.classList.add('is-hidden');
     setMutedUI(false);
     if (muteBtn) muteBtn.disabled = true;
@@ -582,9 +602,11 @@ export function createCallModal({ api }) {
       }
     } catch (err) {
       if (sessionId !== callSessionId || state.ended) return;
+      const isNotConnected = err?.code === 'goto_not_connected' || err?.status === 412;
       await finalizeCall(state, {
         outcome: 'failed',
         keepOpenWithError: err?.message || 'Não foi possível iniciar a ligação via WebRTC.',
+        showConnectGoTo: isNotConnected,
       });
     }
   }
@@ -604,6 +626,34 @@ export function createCallModal({ api }) {
     finalizeCall(activeState, {
       outcome: activeState.connectedAt ? 'answered' : 'cancelled',
     });
+  });
+
+  connectGoToBtn?.addEventListener('click', async () => {
+    if (connectGoToBtn.disabled) return;
+    connectGoToBtn.disabled = true;
+    connectGoToBtn.textContent = 'Conectando…';
+    clearError();
+    setStatus('Autorizando GoTo…', 'is-connecting');
+
+    try {
+      const result = await openGoToOAuthPopup(api);
+      if (result?.connected) {
+        onGoToConnected?.(result);
+        if (lastCallParams) {
+          startCall(lastCallParams);
+          return;
+        }
+        hideModal();
+        return;
+      }
+      showError('Autorização GoTo não concluída. Clique em Conectar GoTo para tentar novamente.', {
+        showConnectGoTo: true,
+      });
+    } catch (err) {
+      showError(err?.message || 'Não foi possível conectar sua conta GoTo Connect.', {
+        showConnectGoTo: true,
+      });
+    }
   });
 
   closeBtn?.addEventListener('click', () => {

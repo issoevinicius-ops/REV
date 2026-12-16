@@ -132,6 +132,42 @@ export function createProspectsApi(apiFetch) {
       return payload.interaction;
     },
 
+    async gotoStatus() {
+      const res = await apiFetch('/api/goto/oauth');
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(payload.error || 'Não foi possível consultar o status do GoTo Connect.');
+        err.status = res.status;
+        err.code = payload.code || null;
+        throw err;
+      }
+      return payload;
+    },
+
+    async gotoStartOAuth() {
+      const res = await apiFetch('/api/goto/oauth', { method: 'POST' });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(payload.error || 'Não foi possível iniciar a conexão com o GoTo Connect.');
+        err.status = res.status;
+        err.code = payload.code || null;
+        throw err;
+      }
+      return payload;
+    },
+
+    async gotoDisconnect() {
+      const res = await apiFetch('/api/goto/oauth', { method: 'DELETE' });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(payload.error || 'Não foi possível desconectar a conta GoTo Connect.');
+        err.status = res.status;
+        err.code = payload.code || null;
+        throw err;
+      }
+      return payload;
+    },
+
     async callViaGoTo({ prospectId, phone, contactName }) {
       const res = await apiFetch('/api/goto/call', {
         method: 'POST',
@@ -140,7 +176,10 @@ export function createProspectsApi(apiFetch) {
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(payload.error || 'Não foi possível iniciar a ligação via GoTo.');
+        const err = new Error(payload.error || 'Não foi possível iniciar a ligação via GoTo.');
+        err.status = res.status;
+        err.code = payload.code || null;
+        throw err;
       }
       return payload;
     },
@@ -153,7 +192,10 @@ export function createProspectsApi(apiFetch) {
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(payload.error || 'Não foi possível iniciar a sessão WebRTC.');
+        const err = new Error(payload.error || 'Não foi possível iniciar a sessão WebRTC.');
+        err.status = res.status;
+        err.code = payload.code || null;
+        throw err;
       }
       return payload;
     },
@@ -166,7 +208,10 @@ export function createProspectsApi(apiFetch) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || 'Não foi possível discar a ligação WebRTC.');
+        const err = new Error(data.error || 'Não foi possível discar a ligação WebRTC.');
+        err.status = res.status;
+        err.code = data.code || null;
+        throw err;
       }
       return data;
     },
@@ -179,7 +224,10 @@ export function createProspectsApi(apiFetch) {
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(payload.error || 'Não foi possível encerrar a ligação.');
+        const err = new Error(payload.error || 'Não foi possível encerrar a ligação.');
+        err.status = res.status;
+        err.code = payload.code || null;
+        throw err;
       }
       return payload;
     },

@@ -65,15 +65,17 @@ Todos os endpoints executam em **Node.js Web Fetch Handler** na região `gru1` (
 | [`api/prospects/[id].js`](../api/prospects/%5Bid%5D.js) | `GET/PATCH` | `Bearer <JWT>` + `prospects` | Single-fetch com embedding PostgREST (`prospect`, `contacts`, `interactions`) para o modal de 3 folhas e atualização de `notes` / `owner_user_id`. |
 | [`api/prospects/[id]/contacts.js`](../api/prospects/%5Bid%5D/contacts.js) | `POST/DELETE` | `Bearer <JWT>` + `prospects` | Cadastra e remove contatos adicionais encontrados na empresa (dispara evento `contact_added` via trigger). |
 | [`api/prospects/[id]/interactions.js`](../api/prospects/%5Bid%5D/interactions.js) | `POST` | `Bearer <JWT>` + `prospects` | Registra interações manuais (`whatsapp`, `call`, `email`, `meeting`, `note`) na timeline vertical. |
-| [`api/goto/call.js`](../api/goto/call.js) | `POST` | `Bearer <JWT>` + `prospects` | Normaliza telefone E.164, dispara chamada Click-to-Call na GoTo (`calls/v2/calls`) e registra evento `call` na timeline. |
-| [`api/goto/webrtc.js`](../api/goto/webrtc.js) | `POST` | `Bearer <JWT>` + `prospects` | Sinalização WebRTC server-side (`session`, `call`, `hangup`, `log`) mantendo `GOTO_*` e `access_token` isolados do navegador. |
+| [`api/goto/oauth.js`](../api/goto/oauth.js) | `GET/POST/DELETE` | `Bearer <JWT>` + `prospects` | Consulta status de conexão GoTo do usuário, gera URL OAuth (`state` HMAC-SHA256) e desconecta a conta. |
+| [`api/goto/oauth/callback.js`](../api/goto/oauth/callback.js) | `GET` | Pública (HMAC `state` validado) | Troca `code` por `access_token` + `refresh_token`, resolve linha primária, persiste tokens criptografados em `public.user_goto_connections` e notifica o popup via [`js/goto-callback.js`](../js/goto-callback.js). |
+| [`api/goto/call.js`](../api/goto/call.js) | `POST` | `Bearer <JWT>` + `prospects` | Normaliza telefone E.164, dispara chamada Click-to-Call na GoTo (`calls/v2/calls`) usando o token/linha do usuário e registra evento `call` na timeline. |
+| [`api/goto/webrtc.js`](../api/goto/webrtc.js) | `POST` | `Bearer <JWT>` + `prospects` | Sinalização WebRTC server-side por usuário (`session`, `call`, `hangup`, `log`) mantendo `GOTO_*` e tokens OAuth isolados do navegador. |
 
 ### Helpers Compartilhados
 - [`api/_lib/auth.js`](../api/_lib/auth.js): fast-fail local de JWT + `Promise.all` em GoTrue (`/auth/v1/user`) e PostgREST (`/rest/v1/users`) com checagem estrita de sessão, allowlist e `hasModuleAccess()`.
 - [`api/_lib/catalog.js`](../api/_lib/catalog.js): lookup exato por ID/CNPJ (`LIMIT 25`), estatísticas (`HEAD count=exact`) e upsert idempotente em lote em `public.company_catalog` usando `SUPABASE_SECRET_KEY` exclusivamente no servidor após verificação de JWT + permissão de módulo.
 - [`api/_lib/prospect-queue.js`](../api/_lib/prospect-queue.js): estatísticas da fila, substituição da fila pendente + inserção em lote e execução da RPC atômica `claim_next_prospect`.
 - [`api/_lib/prospects.js`](../api/_lib/prospects.js): seletores PostgREST, hidratação em memória de usuários e validadores compartilhados pelos endpoints `/api/prospects/*`.
-- [`api/_lib/goto.js`](../api/_lib/goto.js): cliente GoTo Connect server-side (troca de PAT com single-flight cache, descoberta do `lineId`/`organizationId` primário, Click-to-Call e sessões/chamadas WebRTC com retry em `401`).
+- [`api/_lib/goto.js`](../api/_lib/goto.js): cliente GoTo Connect OAuth 2.0 por usuário (criptografia AES-256-GCM em repouso via HKDF, `state` assinado por HMAC-SHA256, refresh com single-flight lock por `userId`, descoberta de linha primária e sinalização Click-to-Call / WebRTC).
 
 ### Telemetria (Vercel Custom Metrics)
 Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../package.json)):

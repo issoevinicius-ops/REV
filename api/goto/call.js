@@ -54,7 +54,10 @@ export default {
         );
       }
 
-      const result = await initiateGoToCall({ phone: rawPhone });
+      const result = await initiateGoToCall({
+        userId: auth.currentUser.id,
+        phone: rawPhone,
+      });
 
       let interaction = null;
       if (prospectId) {
@@ -128,7 +131,10 @@ export default {
             : 'Erro interno ao iniciar a ligação.'
           : err?.message || 'Não foi possível iniciar a ligação.';
 
-      return Response.json({ error: message }, { status, headers: NO_STORE });
+      return Response.json(
+        { error: message, code: err?.code || null },
+        { status, headers: NO_STORE }
+      );
     } finally {
       metric('goto.call', 1, { outcome });
       metric('goto.call_duration_ms', performance.now() - startedAt);

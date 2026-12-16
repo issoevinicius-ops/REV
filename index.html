@@ -224,6 +224,16 @@
               </div>
 
               <div class="opp-toolbar-actions">
+                <button
+                  id="goto-connect-btn"
+                  class="goto-connect-pill is-hidden"
+                  type="button"
+                  title="Conectar conta GoTo Connect"
+                >
+                  <span class="goto-connect-dot" aria-hidden="true"></span>
+                  <span id="goto-connect-label">Conectar GoTo</span>
+                </button>
+
                 <span id="opp-queue-hint" class="opp-queue-hint is-hidden"></span>
 
                 <button id="open-opp-capture-btn" class="btn-secondary" type="button">
@@ -837,6 +847,7 @@
       </div>
 
       <div id="call-close-wrap" class="call-close-wrap is-hidden">
+        <button id="call-connect-goto-btn" class="btn-primary btn-compact is-hidden" type="button">Conectar GoTo</button>
         <button id="call-close-btn" class="btn-secondary btn-compact" type="button">Fechar</button>
       </div>
     </div>

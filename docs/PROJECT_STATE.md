@@ -15,8 +15,8 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
 | **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** · produção ativa |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
-| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 6 tabelas (`public.users`, `public.company_catalog`, `public.prospect_queue`, `public.prospects`, `public.prospect_contacts`, `public.prospect_interactions`) |
-| **Integração Env** | Variáveis Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`) + GoTo (`GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`) | `production`, `preview`, `development` | **Configuradas na Vercel (`encrypted`/`sensitive`) e Validadas** |
+| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 7 tabelas (`public.users`, `public.company_catalog`, `public.prospect_queue`, `public.prospects`, `public.prospect_contacts`, `public.prospect_interactions`, `public.user_goto_connections`) |
+| **Integração Env** | Variáveis Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`) + GoTo OAuth (`GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`) | `production`, `preview`, `development` | **Configuradas na Vercel (`encrypted`/`sensitive`) e Validadas** |
 
 ---
 
@@ -91,6 +91,10 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
     - Atualizado [`vercel.json`](../vercel.json) (`connect-src` com `wss://*.jive.com wss://*.goto.com`) para sinalização WebSocket em tempo real.
     - Expandidos [`api/_lib/goto.js`](../api/_lib/goto.js) e [`api/goto/webrtc.js`](../api/goto/webrtc.js) (`POST /api/goto/webrtc` com ações `session`, `call`, `hangup` e `log`, mantendo `GOTO_*` e `access_token` 100% isolados no servidor + métricas `goto.webrtc` / `goto.webrtc_duration_ms`).
     - Criado [`js/modules/prospects/call.modal.js`](../js/modules/prospects/call.modal.js) (`RTCPeerConnection` + WebSocket GoTo + áudio direto no fone/microfone do navegador, controles **Mudo** e **Encerrar**, cronômetro `Em ligação · MM:SS` disparado no evento de atendimento e registro automático de duração na timeline da Folha 3).
+21. **Autenticação GoTo Connect OAuth 2.0 por Usuário (2026-12-16):**
+    - Aplicada migration `20261216213542_create_user_goto_connections_table` criando `public.user_goto_connections` com RLS Zero-Trust (`deny-all` para `anon`/`authenticated`, acesso exclusivo via `SUPABASE_SECRET_KEY`).
+    - Refatorado [`api/_lib/goto.js`](../api/_lib/goto.js) para OAuth 2.0 individual (`authorization_code` + `refresh_token` criptografado em repouso via AES-256-GCM/HKDF, `state` assinado por HMAC-SHA256, cache e single-flight lock por `userId`), com novos endpoints [`api/goto/oauth.js`](../api/goto/oauth.js) (`GET`/`POST`/`DELETE`) e [`api/goto/oauth/callback.js`](../api/goto/oauth/callback.js) + [`js/goto-callback.js`](../js/goto-callback.js).
+    - Adicionada pill **Conectar GoTo / GoTo · Ramal** na toolbar de `Prospecção` e botão **Conectar GoTo** com reconexão e rediscagem automática no Modal de Ligação quando o usuário ainda não vinculou sua conta GoTo.
 
 ---
 

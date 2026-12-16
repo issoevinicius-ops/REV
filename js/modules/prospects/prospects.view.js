@@ -12,6 +12,7 @@ import {
 import { createProspectsApi } from './prospects.api.js';
 import { createCaptureModal } from './capture.modal.js';
 import { createOpportunityDrawer } from './prospect.drawer.js';
+import { openGoToOAuthPopup } from './goto.oauth.js';
 
 const PULL_NEXT_ICON_SVG = `
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -38,6 +39,8 @@ export function createProspectsModule({
   const clearSearchBtn = document.getElementById('opp-search-clear-btn');
   const openCaptureBtn = document.getElementById('open-opp-capture-btn');
   const pullNextBtn = document.getElementById('pull-next-prospect-btn');
+  const gotoConnectBtn = document.getElementById('goto-connect-btn');
+  const gotoConnectLabel = document.getElementById('goto-connect-label');
   const queueHintEl = document.getElementById('opp-queue-hint');
   const queueNoticeEl = document.getElementById('opp-queue-notice');
   const gridContainer = document.getElementById('opp-cards-grid');
@@ -50,10 +53,40 @@ export function createProspectsModule({
   let queuePendingCount = 0;
   let isPullingNext = false;
   let noticeTimer = null;
+  let gotoConnected = false;
+
+  function updateGoToPill(status) {
+    if (!gotoConnectBtn || !gotoConnectLabel) return;
+    gotoConnected = Boolean(status?.connected);
+    gotoConnectBtn.classList.remove('is-hidden');
+    gotoConnectBtn.classList.toggle('is-connected', gotoConnected);
+
+    if (gotoConnected) {
+      const lineText = status?.lineNumber ? ` · ${status.lineNumber}` : '';
+      gotoConnectLabel.textContent = `GoTo${lineText}`;
+      const detail = status?.lineNumber
+        ? `Linha GoTo ativa: ${status.lineNumber}${status?.lineName ? ` (${status.lineName})` : ''}. Clique para desconectar.`
+        : 'Conta GoTo conectada. Clique para desconectar.';
+      gotoConnectBtn.setAttribute('title', detail);
+    } else {
+      gotoConnectLabel.textContent = 'Conectar GoTo';
+      gotoConnectBtn.setAttribute('title', 'Conectar sua conta GoTo Connect para realizar ligações');
+    }
+  }
+
+  async function refreshGoToStatus() {
+    try {
+      const status = await api.gotoStatus();
+      updateGoToPill(status);
+    } catch {
+      // Non-blocking: keep pill hidden if GoTo status fails
+    }
+  }
 
   const drawer = createOpportunityDrawer({
     api,
     getUsers,
+    onGoToConnected: (status) => updateGoToPill(status),
     onUpdated: (updated) => {
       opportunitiesCache = opportunitiesCache.map((item) =>
         item.id === updated.id ? updated : item
@@ -376,9 +409,10 @@ export function createProspectsModule({
     `;
 
     try {
-      const [{ prospects, users }, queueStats] = await Promise.all([
+      const [{ prospects, users }, queueStats, gotoStatus] = await Promise.all([
         api.list(),
         api.queueStats().catch(() => null),
+        api.gotoStatus().catch(() => null),
       ]);
       opportunitiesCache = prospects;
       hasLoaded = true;
@@ -387,6 +421,9 @@ export function createProspectsModule({
       }
       if (queueStats && typeof queueStats.pending_count === 'number') {
         updateQueueHint(queueStats.pending_count);
+      }
+      if (gotoStatus) {
+        updateGoToPill(gotoStatus);
       }
       render();
     } catch (err) {
@@ -402,6 +439,38 @@ export function createProspectsModule({
 
   openCaptureBtn.addEventListener('click', () => captureModal.open());
   pullNextBtn?.addEventListener('click', handlePullNext);
+
+  gotoConnectBtn?.addEventListener('click', async () => {
+    if (gotoConnectBtn.disabled) return;
+    hideQueueNotice();
+
+    if (gotoConnected) {
+      const ok = window.confirm('Deseja desconectar sua conta GoTo Connect do Rev?');
+      if (!ok) return;
+      gotoConnectBtn.disabled = true;
+      try {
+        await api.gotoDisconnect();
+        updateGoToPill({ connected: false });
+      } catch (err) {
+        showQueueNotice(err.message || 'Não foi possível desconectar sua conta GoTo.');
+      } finally {
+        gotoConnectBtn.disabled = false;
+      }
+      return;
+    }
+
+    gotoConnectBtn.disabled = true;
+    try {
+      const result = await openGoToOAuthPopup(api);
+      if (result?.connected) {
+        updateGoToPill(result);
+      }
+    } catch (err) {
+      showQueueNotice(err.message || 'Não foi possível conectar sua conta GoTo Connect.');
+    } finally {
+      gotoConnectBtn.disabled = false;
+    }
+  });
 
   queueNoticeEl?.addEventListener('click', (e) => {
     if (e.target.closest('[data-action="dismiss-queue-notice"]')) {
@@ -464,6 +533,12 @@ export function createProspectsModule({
     updateQueueHint(0);
     hideQueueNotice();
     setPullLoading(false);
+    gotoConnected = false;
+    if (gotoConnectBtn) {
+      gotoConnectBtn.classList.add('is-hidden');
+      gotoConnectBtn.classList.remove('is-connected');
+      gotoConnectBtn.disabled = false;
+    }
     captureModal.close();
     drawer.close();
   }
@@ -472,6 +547,7 @@ export function createProspectsModule({
     ensureLoaded: () => {
       if (!hasLoaded) return load();
       refreshQueueStats();
+      refreshGoToStatus();
       return Promise.resolve();
     },
     setQueuePendingCount: (count) => updateQueueHint(count),
