@@ -173,6 +173,16 @@
         </div>
 
         <div class="topbar-session">
+          <button
+            id="goto-connect-btn"
+            class="goto-connect-pill is-hidden"
+            type="button"
+            title="Conectar conta GoTo Connect"
+          >
+            <span class="goto-connect-dot" aria-hidden="true"></span>
+            <span id="goto-connect-label">Conectar GoTo</span>
+          </button>
+          <span class="topbar-divider" aria-hidden="true"></span>
           <span id="topbar-user-email" class="topbar-user-email" title=""></span>
           <span class="topbar-divider" aria-hidden="true"></span>
           <button
@@ -224,18 +234,6 @@
               </div>
 
               <div class="opp-toolbar-actions">
-                <button
-                  id="goto-connect-btn"
-                  class="goto-connect-pill is-hidden"
-                  type="button"
-                  title="Conectar conta GoTo Connect"
-                >
-                  <span class="goto-connect-dot" aria-hidden="true"></span>
-                  <span id="goto-connect-label">Conectar GoTo</span>
-                </button>
-
-                <span id="opp-queue-hint" class="opp-queue-hint is-hidden"></span>
-
                 <button id="open-opp-capture-btn" class="btn-secondary" type="button">
                   <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -243,18 +241,21 @@
                   <span>Nova prospecção</span>
                 </button>
 
-                <button id="pull-next-prospect-btn" class="btn-primary" type="button">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M2.5 4.25h6.5M2.5 8h4M2.5 11.75h6.5M8.75 8h5M11.75 5.75 14 8l-2.25 2.25"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                  <span>Buscar próximo</span>
-                </button>
+                <div class="opp-pull-cluster">
+                  <span id="opp-queue-hint" class="opp-queue-hint is-hidden"></span>
+                  <button id="pull-next-prospect-btn" class="btn-primary" type="button">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path
+                        d="M2.5 4.25h6.5M2.5 8h4M2.5 11.75h6.5M8.75 8h5M11.75 5.75 14 8l-2.25 2.25"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    <span>Buscar próximo</span>
+                  </button>
+                </div>
               </div>
           </div>
 

@@ -28,67 +28,35 @@
 .opp-toolbar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
-.opp-queue-hint {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-tertiary);
-  font-variant-numeric: tabular-nums;
-  margin-right: 4px;
-  white-space: nowrap;
-}
-
-.goto-connect-pill {
+.opp-pull-cluster {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 9px;
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-surface);
-  color: var(--ink-secondary);
-  font-size: 12.5px;
-  font-weight: 550;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-
-.goto-connect-pill:hover:not(:disabled) {
-  background: var(--bg-surface-subtle);
-  color: var(--ink-primary);
-}
-
-.goto-connect-pill:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.goto-connect-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #d97706;
+  gap: 8px;
   flex-shrink: 0;
 }
 
-.goto-connect-pill.is-connected {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #166534;
+.opp-queue-hint {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--bg-pill);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
 }
 
-.goto-connect-pill.is-connected:hover:not(:disabled) {
-  background: #dcfce7;
-  color: #14532d;
-}
-
-.goto-connect-pill.is-connected .goto-connect-dot {
-  background: #16a34a;
+.opp-queue-hint.is-hidden {
+  display: none;
 }
 
 .opp-empty-actions {

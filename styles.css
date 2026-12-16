@@ -317,6 +317,78 @@ button {
   gap: 10px;
 }
 
+.goto-connect-pill.is-hidden,
+#goto-connect-btn.is-hidden + .topbar-divider {
+  display: none;
+}
+
+.goto-connect-pill {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface-subtle);
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms var(--ease-spring);
+}
+
+.goto-connect-pill:hover:not(:disabled) {
+  background: var(--state-hover);
+  border-color: var(--border-input);
+  color: var(--ink-primary);
+}
+
+.goto-connect-pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.goto-connect-pill:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.goto-connect-pill:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.goto-connect-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #d97706;
+  flex-shrink: 0;
+}
+
+.goto-connect-pill.is-connected {
+  background: rgba(30, 142, 62, 0.08);
+  border-color: rgba(30, 142, 62, 0.22);
+  color: #137333;
+}
+
+.goto-connect-pill.is-connected:hover:not(:disabled) {
+  background: rgba(30, 142, 62, 0.14);
+  border-color: rgba(30, 142, 62, 0.34);
+  color: #0d5524;
+}
+
+.goto-connect-pill.is-connected .goto-connect-dot {
+  background: var(--dot-emerald);
+}
+
 .topbar-user-email {
   font-size: 12.5px;
   font-weight: 450;
@@ -370,11 +442,34 @@ button {
 @media (max-width: 640px) {
   .canvas-topbar {
     padding: 0 16px;
-    gap: 12px;
+    gap: 10px;
+  }
+
+  .topbar-session {
+    gap: 8px;
   }
 
   .topbar-user-email {
-    max-width: 140px;
+    max-width: 110px;
+  }
+
+  .goto-connect-pill {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  #goto-connect-label {
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar-user-email,
+  .topbar-user-email + .topbar-divider {
+    display: none;
   }
 }
 
