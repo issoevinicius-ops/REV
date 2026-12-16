@@ -13,11 +13,33 @@ import { createProspectsApi } from './prospects.api.js';
 import { createCaptureModal } from './capture.modal.js';
 import { createOpportunityDrawer } from './prospect.drawer.js';
 
-export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
+const PULL_NEXT_ICON_SVG = `
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path
+      d="M2.5 4.25h6.5M2.5 8h4M2.5 11.75h6.5M8.75 8h5M11.75 5.75 14 8l-2.25 2.25"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+`;
+
+export function createProspectsModule({
+  apiFetch,
+  getUsers,
+  onUsersHydrated,
+  canAccessSettings,
+  onOpenQueueImport,
+  onQueueClaimed,
+}) {
   const countBadge = document.getElementById('opp-count-badge');
   const searchInput = document.getElementById('opp-search-input');
   const clearSearchBtn = document.getElementById('opp-search-clear-btn');
   const openCaptureBtn = document.getElementById('open-opp-capture-btn');
+  const pullNextBtn = document.getElementById('pull-next-prospect-btn');
+  const queueHintEl = document.getElementById('opp-queue-hint');
+  const queueNoticeEl = document.getElementById('opp-queue-notice');
   const gridContainer = document.getElementById('opp-cards-grid');
 
   const api = createProspectsApi(apiFetch);
@@ -25,6 +47,9 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
   let opportunitiesCache = [];
   let hasLoaded = false;
   let searchQuery = '';
+  let queuePendingCount = 0;
+  let isPullingNext = false;
+  let noticeTimer = null;
 
   const drawer = createOpportunityDrawer({
     api,
@@ -40,26 +65,136 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
   const captureModal = createCaptureModal({
     api,
     onCaptured: (created) => {
-      const exists = opportunitiesCache.some((item) => item.id === created.id);
-      if (!exists) {
-        opportunitiesCache = [created, ...opportunitiesCache];
-      } else {
-        opportunitiesCache = opportunitiesCache.map((item) =>
-          item.id === created.id ? created : item
-        );
-      }
+      upsertIntoCache(created);
       hasLoaded = true;
       render();
     },
     onOpenExisting: ({ id, empresa_id_digits, prospect }) => {
       const found =
         prospect ||
-        opportunitiesCache.find((o) => (id && o.id === id) || (empresa_id_digits && o.empresa_id_digits === empresa_id_digits));
+        opportunitiesCache.find(
+          (o) =>
+            (id && o.id === id) ||
+            (empresa_id_digits && o.empresa_id_digits === empresa_id_digits)
+        );
       if (found) {
         drawer.open(found);
       }
     },
   });
+
+  function upsertIntoCache(created) {
+    if (!created) return;
+    const exists = opportunitiesCache.some((item) => item.id === created.id);
+    if (!exists) {
+      opportunitiesCache = [created, ...opportunitiesCache];
+    } else {
+      opportunitiesCache = opportunitiesCache.map((item) =>
+        item.id === created.id ? created : item
+      );
+    }
+  }
+
+  function updateQueueHint(count) {
+    queuePendingCount = Math.max(0, Number(count || 0));
+    if (!queueHintEl) return;
+    if (queuePendingCount > 0) {
+      queueHintEl.textContent = `${queuePendingCount.toLocaleString('pt-BR')} na fila`;
+      queueHintEl.classList.remove('is-hidden');
+    } else {
+      queueHintEl.textContent = '';
+      queueHintEl.classList.add('is-hidden');
+    }
+  }
+
+  function hideQueueNotice() {
+    if (noticeTimer) {
+      clearTimeout(noticeTimer);
+      noticeTimer = null;
+    }
+    if (queueNoticeEl) {
+      queueNoticeEl.innerHTML = '';
+      queueNoticeEl.classList.add('is-hidden');
+    }
+  }
+
+  function showQueueNotice(message, { showImportAction = false } = {}) {
+    if (!queueNoticeEl) return;
+    if (noticeTimer) {
+      clearTimeout(noticeTimer);
+      noticeTimer = null;
+    }
+
+    const importBtnHtml =
+      showImportAction && canAccessSettings?.()
+        ? `<button type="button" class="inline-action-btn" data-action="go-queue-import">Importar lista</button>`
+        : '';
+
+    queueNoticeEl.innerHTML = `
+      <div class="opp-queue-notice-body">
+        <span>${escapeHtml(message)}</span>
+      </div>
+      <div class="opp-queue-notice-actions">
+        ${importBtnHtml}
+        <button type="button" class="icon-close-btn" data-action="dismiss-queue-notice" aria-label="Fechar aviso">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    `;
+    queueNoticeEl.classList.remove('is-hidden');
+
+    noticeTimer = setTimeout(() => {
+      hideQueueNotice();
+    }, 6000);
+  }
+
+  function setPullLoading(loading) {
+    isPullingNext = loading;
+    if (!pullNextBtn) return;
+    pullNextBtn.disabled = loading;
+    pullNextBtn.setAttribute('aria-busy', loading ? 'true' : 'false');
+    pullNextBtn.innerHTML = loading
+      ? `<span class="auth-spinner" aria-hidden="true"></span><span>Buscando…</span>`
+      : `${PULL_NEXT_ICON_SVG}<span>Buscar próximo</span>`;
+  }
+
+  async function handlePullNext() {
+    if (isPullingNext) return;
+    hideQueueNotice();
+    setPullLoading(true);
+
+    try {
+      const result = await api.claimNext();
+      if (result.empty || !result.prospect) {
+        updateQueueHint(0);
+        const canImport = Boolean(canAccessSettings?.());
+        showQueueNotice(
+          canImport
+            ? 'Todas as empresas da lista já foram puxadas. Importe uma nova lista ou use “Nova prospecção”.'
+            : 'Não há empresas pendentes na fila no momento. Use “Nova prospecção” ou solicite uma nova lista a um administrador.',
+          { showImportAction: canImport }
+        );
+        return;
+      }
+
+      upsertIntoCache(result.prospect);
+      hasLoaded = true;
+      if (typeof result.pending_count === 'number') {
+        updateQueueHint(result.pending_count);
+      } else {
+        updateQueueHint(Math.max(0, queuePendingCount - 1));
+      }
+      render();
+      onQueueClaimed?.();
+      drawer.open(result.prospect);
+    } catch (err) {
+      showQueueNotice(err.message || 'Não foi possível buscar o próximo prospect.');
+    } finally {
+      setPullLoading(false);
+    }
+  }
 
   function matchesFilter(opp, q) {
     if (!q) return true;
@@ -186,14 +321,20 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
           </div>
           <h2 class="opp-empty-title">Nenhuma prospecção ainda</h2>
           <p class="opp-empty-copy">
-            Busque uma empresa por ID ou CNPJ para puxá-la para o seu painel.
+            Busque o próximo cliente da fila ou pesquise uma empresa por ID ou CNPJ.
           </p>
-          <button class="btn-primary" type="button" data-action="empty-new-opp">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            </svg>
-            <span>Nova prospecção</span>
-          </button>
+          <div class="opp-empty-actions">
+            <button class="btn-secondary" type="button" data-action="empty-new-opp">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span>Nova prospecção</span>
+            </button>
+            <button class="btn-primary" type="button" data-action="empty-pull-next">
+              ${PULL_NEXT_ICON_SVG}
+              <span>Buscar próximo</span>
+            </button>
+          </div>
         </div>
       `;
       return;
@@ -214,6 +355,15 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
     gridContainer.innerHTML = filtered.map(renderCard).join('');
   }
 
+  async function refreshQueueStats() {
+    try {
+      const stats = await api.queueStats();
+      updateQueueHint(stats?.pending_count ?? 0);
+    } catch {
+      // Non-blocking hint
+    }
+  }
+
   async function load() {
     gridContainer.classList.remove('is-grid');
     gridContainer.innerHTML = `
@@ -224,11 +374,17 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
     `;
 
     try {
-      const { prospects, users } = await api.list();
+      const [{ prospects, users }, queueStats] = await Promise.all([
+        api.list(),
+        api.queueStats().catch(() => null),
+      ]);
       opportunitiesCache = prospects;
       hasLoaded = true;
       if (Array.isArray(users)) {
         onUsersHydrated?.(users);
+      }
+      if (queueStats && typeof queueStats.pending_count === 'number') {
+        updateQueueHint(queueStats.pending_count);
       }
       render();
     } catch (err) {
@@ -243,6 +399,18 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
   }
 
   openCaptureBtn.addEventListener('click', () => captureModal.open());
+  pullNextBtn?.addEventListener('click', handlePullNext);
+
+  queueNoticeEl?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-action="dismiss-queue-notice"]')) {
+      hideQueueNotice();
+      return;
+    }
+    if (e.target.closest('[data-action="go-queue-import"]')) {
+      hideQueueNotice();
+      onOpenQueueImport?.();
+    }
+  });
 
   searchInput.addEventListener('input', () => {
     searchQuery = searchInput.value.trim();
@@ -261,6 +429,10 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
   gridContainer.addEventListener('click', (e) => {
     if (e.target.closest('[data-action="empty-new-opp"]')) {
       captureModal.open();
+      return;
+    }
+    if (e.target.closest('[data-action="empty-pull-next"]')) {
+      handlePullNext();
       return;
     }
 
@@ -287,6 +459,9 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
     searchQuery = '';
     searchInput.value = '';
     clearSearchBtn.classList.add('is-hidden');
+    updateQueueHint(0);
+    hideQueueNotice();
+    setPullLoading(false);
     captureModal.close();
     drawer.close();
   }
@@ -294,8 +469,10 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
   return {
     ensureLoaded: () => {
       if (!hasLoaded) return load();
+      refreshQueueStats();
       return Promise.resolve();
     },
+    setQueuePendingCount: (count) => updateQueueHint(count),
     refreshUsers: () => drawer.refreshUsers(),
     reset,
   };

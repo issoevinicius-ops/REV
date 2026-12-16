@@ -3,6 +3,7 @@ import { createAuthController } from './core/auth.js';
 import { createUsersModule } from './modules/users/users.view.js';
 import { createProspectsModule } from './modules/prospects/prospects.view.js';
 import { createCompaniesImportModule } from './modules/companies/companies-import.view.js';
+import { createProspectListImportModule } from './modules/prospect-list/prospect-list-import.view.js';
 
 const userInitialsTopBtn = document.getElementById('user-initials-top');
 const navProspectsBtn = document.getElementById('nav-prospects');
@@ -16,13 +17,16 @@ const oppCountBadgeEl = document.getElementById('opp-count-badge');
 
 const tabUsersBtn = document.getElementById('tab-users');
 const tabCompaniesBtn = document.getElementById('tab-companies');
+const tabProspectListBtn = document.getElementById('tab-prospect-list');
 const panelUsersEl = document.getElementById('settings-panel-users');
 const panelCompaniesEl = document.getElementById('settings-panel-companies');
+const panelProspectListEl = document.getElementById('settings-panel-prospect-list');
 
 let auth = null;
 let usersModule = null;
 let prospectsModule = null;
 let companiesImportModule = null;
+let prospectListImportModule = null;
 let activeSettingsTab = 'users';
 
 function getAllowedModules() {
@@ -49,6 +53,9 @@ function resolveDefaultRoute() {
 }
 
 function resolveRequestedRoute() {
+  if (window.location.hash === '#configuracoes/lista' && hasAccess('settings')) {
+    return { route: 'settings', settingsTab: 'prospect-list' };
+  }
   if (window.location.hash === '#configuracoes/base' && hasAccess('settings')) {
     return { route: 'settings', settingsTab: 'companies' };
   }
@@ -67,24 +74,42 @@ function resolveRequestedRoute() {
 }
 
 function setSettingsTab(tabName) {
-  activeSettingsTab = tabName === 'companies' ? 'companies' : 'users';
-  const isCompanies = activeSettingsTab === 'companies';
+  if (tabName === 'companies') {
+    activeSettingsTab = 'companies';
+  } else if (tabName === 'prospect-list') {
+    activeSettingsTab = 'prospect-list';
+  } else {
+    activeSettingsTab = 'users';
+  }
 
-  tabUsersBtn?.classList.toggle('is-active', !isCompanies);
-  tabUsersBtn?.setAttribute('aria-selected', !isCompanies ? 'true' : 'false');
+  const isUsers = activeSettingsTab === 'users';
+  const isCompanies = activeSettingsTab === 'companies';
+  const isProspectList = activeSettingsTab === 'prospect-list';
+
+  tabUsersBtn?.classList.toggle('is-active', isUsers);
+  tabUsersBtn?.setAttribute('aria-selected', isUsers ? 'true' : 'false');
   tabCompaniesBtn?.classList.toggle('is-active', isCompanies);
   tabCompaniesBtn?.setAttribute('aria-selected', isCompanies ? 'true' : 'false');
+  tabProspectListBtn?.classList.toggle('is-active', isProspectList);
+  tabProspectListBtn?.setAttribute('aria-selected', isProspectList ? 'true' : 'false');
 
-  panelUsersEl?.classList.toggle('is-hidden', isCompanies);
+  panelUsersEl?.classList.toggle('is-hidden', !isUsers);
   panelCompaniesEl?.classList.toggle('is-hidden', !isCompanies);
+  panelProspectListEl?.classList.toggle('is-hidden', !isProspectList);
 
-  const targetHash = isCompanies ? '#configuracoes/base' : '#configuracoes/usuarios';
+  const targetHash = isCompanies
+    ? '#configuracoes/base'
+    : isProspectList
+      ? '#configuracoes/lista'
+      : '#configuracoes/usuarios';
   if (window.location.hash !== targetHash) {
     history.replaceState(null, '', targetHash);
   }
 
   if (isCompanies) {
     companiesImportModule?.ensureLoaded();
+  } else if (isProspectList) {
+    prospectListImportModule?.ensureLoaded();
   } else {
     usersModule?.ensureLoaded();
   }
@@ -153,6 +178,7 @@ auth = createAuthController({
     usersModule?.reset();
     prospectsModule?.reset();
     companiesImportModule?.reset();
+    prospectListImportModule?.reset();
   },
 });
 
@@ -175,17 +201,39 @@ prospectsModule = createProspectsModule({
   apiFetch,
   getUsers: () => usersModule.getUsers(),
   onUsersHydrated: (users) => usersModule.hydrate(users),
+  canAccessSettings: () => hasAccess('settings'),
+  onOpenQueueImport: () => {
+    if (!canLeaveActiveImport()) return;
+    setActiveRoute('settings', 'prospect-list');
+  },
+  onQueueClaimed: () => {
+    prospectListImportModule?.refreshStats();
+  },
 });
 
 companiesImportModule = createCompaniesImportModule({
   apiFetch,
 });
 
+prospectListImportModule = createProspectListImportModule({
+  apiFetch,
+  onQueueUpdated: (pendingCount) => {
+    prospectsModule?.setQueuePendingCount(pendingCount);
+  },
+});
+
 function canLeaveActiveImport() {
-  if (!companiesImportModule?.isImporting()) return true;
-  return window.confirm(
-    'Uma importação da base de empresas está em andamento. Deseja realmente sair desta tela?'
-  );
+  if (companiesImportModule?.isImporting()) {
+    return window.confirm(
+      'Uma importação da base de empresas está em andamento. Deseja realmente sair desta tela?'
+    );
+  }
+  if (prospectListImportModule?.isImporting()) {
+    return window.confirm(
+      'Uma importação da lista de prospecção está em andamento. Deseja realmente sair desta tela?'
+    );
+  }
+  return true;
 }
 
 navProspectsBtn.addEventListener('click', () => {
@@ -201,13 +249,24 @@ settingsGearBtn.addEventListener('click', () => {
     setActiveRoute('settings', 'companies');
     return;
   }
+  if (prospectListImportModule?.isImporting()) {
+    setActiveRoute('settings', 'prospect-list');
+    return;
+  }
   setActiveRoute('settings', 'users');
 });
 tabUsersBtn?.addEventListener('click', () => {
   if (!canLeaveActiveImport()) return;
   setSettingsTab('users');
 });
-tabCompaniesBtn?.addEventListener('click', () => setSettingsTab('companies'));
+tabCompaniesBtn?.addEventListener('click', () => {
+  if (!canLeaveActiveImport()) return;
+  setSettingsTab('companies');
+});
+tabProspectListBtn?.addEventListener('click', () => {
+  if (!canLeaveActiveImport()) return;
+  setSettingsTab('prospect-list');
+});
 
 window.addEventListener('hashchange', () => {
   if (!auth.getAccessToken()) return;

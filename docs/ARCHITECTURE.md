@@ -35,10 +35,11 @@ Arquivos principais:
 | [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + e-mail/Sair), módulo **Prospecção**, módulo `Configurações → Usuários` + `Base de empresas`, `#no-modules-state`, modal de captura 1× e **Modal Centralizado de 3 Folhas**. |
 | [`styles.css`](../styles.css) + [`css/prospects.css`](../css/prospects.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, checkboxes/pills de módulos, dropzone/progresso CSV, grid compacto de cartões de Prospecção, modal de lookup, Modal Centralizado de 3 Folhas e timeline vertical). |
 | [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, visibilidade do rail por `allowed_modules`, roteamento por hash (`#prospeccao`, `#configuracoes/usuarios`, `#configuracoes/base` e fallback `#no-modules-state`) e módulos. |
-| [`js/core/`](../js/core/) | `auth.js` (Auth Gate + SWR config), `api.js` (`apiFetch` com Bearer JWT) e `dom.js` (`escapeHtml`, `getInitials`, `copyToClipboard`). |
+| [`js/core/`](../js/core/) | `auth.js` (Auth Gate + SWR config), `api.js` (`apiFetch` com Bearer JWT), `dom.js` (`escapeHtml`, `getInitials`, `copyToClipboard`) e `csv.js` (parser CSV RFC-4180 streaming compartilhado). |
 | [`js/modules/users/users.view.js`](../js/modules/users/users.view.js) | Submódulo `Configurações → Usuários` (CRUD autenticado com checkboxes de `allowed_modules`, pills de acesso e trava visual no próprio usuário). |
 | [`js/modules/companies/companies-import.view.js`](../js/modules/companies/companies-import.view.js) | Submódulo `Configurações → Base de empresas` (validação de cabeçalho, parser CSV RFC-4180 em streaming no navegador e envio em lotes de 1.000 linhas com retry e cancelamento). |
-| [`js/modules/prospects/`](../js/modules/prospects/) | `dictionary.js` (humanização dos 12 campos da base + deduplicação de contatos), `prospects.api.js`, `prospects.view.js` (grid compacto sem estágios), `capture.modal.js` (busca por ID/CNPJ com múltiplos resultados) e `prospect.drawer.js` (Modal Centralizado de 3 Folhas: importação, contatos adicionais + registrar interação com `Nota`, timeline vertical e responsável no rodapé). |
+| [`js/modules/prospect-list/prospect-list-import.view.js`](../js/modules/prospect-list/prospect-list-import.view.js) | Submódulo `Configurações → Lista de prospecção` (importação CSV em lotes com deduplicação entre lotes, substituição da fila pendente anterior e preservação do histórico já puxado). |
+| [`js/modules/prospects/`](../js/modules/prospects/) | `dictionary.js` (humanização dos 12 campos da base + deduplicação de contatos), `prospects.api.js`, `prospects.view.js` (grid compacto sem estágios + botão **Buscar próximo** atômico da fila), `capture.modal.js` (busca por ID/CNPJ com múltiplos resultados) e `prospect.drawer.js` (Modal Centralizado de 3 Folhas: importação, contatos adicionais + registrar interação com `Nota`, timeline vertical e responsável no rodapé). |
 
 ---
 
@@ -56,6 +57,9 @@ Todos os endpoints executam em **Node.js Web Fetch Handler** na região `gru1` (
 | [`api/users.js`](../api/users.js) | `GET/POST/PATCH/DELETE` | `Bearer <JWT>` (`settings` em `POST/PATCH/DELETE`) | `GET` retorna usuários para hidratação de sessão/responsável; `POST/PATCH/DELETE` exigem módulo `settings` (`403` caso contrário), validam `allowed_modules` e impedem auto-remoção de `settings` (`Cache-Control: no-store`). |
 | [`api/catalog/stats.js`](../api/catalog/stats.js) | `GET` | `Bearer <JWT>` + `settings` | Retorna contagem total e última atualização de `public.company_catalog` (zero PII). |
 | [`api/catalog/import.js`](../api/catalog/import.js) | `POST` | `Bearer <JWT>` + `settings` | Recebe lotes de até 1.000 linhas (teto 2,5 MB), deduplica por `empresa_id_digits` e executa upsert idempotente em `public.company_catalog`. |
+| [`api/prospect-queue/stats.js`](../api/prospect-queue/stats.js) | `GET` | `Bearer <JWT>` + (`settings` ou `prospects`) | Retorna `pending_count`, `pulled_count` e `last_imported_at` de `public.prospect_queue` (zero PII). |
+| [`api/prospect-queue/import.js`](../api/prospect-queue/import.js) | `POST` | `Bearer <JWT>` + `settings` | Substitui a fila pendente quando `replace_pending: true` (lote 1) e insere lotes de até 1.000 linhas em `public.prospect_queue` preservando histórico `pulled`/`skipped`. |
+| [`api/prospects/next.js`](../api/prospects/next.js) | `POST` | `Bearer <JWT>` + `prospects` | Executa `claim_next_prospect(p_user_id)` atomicamente (`FOR UPDATE SKIP LOCKED`), pula empresas já existentes em `public.prospects` e retorna o novo prospect criado. |
 | [`api/prospects/lookup.js`](../api/prospects/lookup.js) | `GET` | `Bearer <JWT>` + `prospects` | Consulta exata por ID ou CNPJ em `public.company_catalog` (`api/_lib/catalog.js`) + marca `already_imported` contra `public.prospects`. |
 | [`api/prospects/index.js`](../api/prospects/index.js) | `GET/POST/PATCH` | `Bearer <JWT>` + `prospects` | Lista prospecções, cria 1× (re-consultando `public.company_catalog` no servidor antes de gravar) e atualiza `notes` / `owner_user_id`. |
 | [`api/prospects/[id].js`](../api/prospects/%5Bid%5D.js) | `GET/PATCH` | `Bearer <JWT>` + `prospects` | Single-fetch com embedding PostgREST (`prospect`, `contacts`, `interactions`) para o modal de 3 folhas e atualização de `notes` / `owner_user_id`. |
@@ -65,6 +69,7 @@ Todos os endpoints executam em **Node.js Web Fetch Handler** na região `gru1` (
 ### Helpers Compartilhados
 - [`api/_lib/auth.js`](../api/_lib/auth.js): fast-fail local de JWT + `Promise.all` em GoTrue (`/auth/v1/user`) e PostgREST (`/rest/v1/users`) com checagem estrita de sessão, allowlist e `hasModuleAccess()`.
 - [`api/_lib/catalog.js`](../api/_lib/catalog.js): lookup exato por ID/CNPJ (`LIMIT 25`), estatísticas (`HEAD count=exact`) e upsert idempotente em lote em `public.company_catalog` usando `SUPABASE_SECRET_KEY` exclusivamente no servidor após verificação de JWT + permissão de módulo.
+- [`api/_lib/prospect-queue.js`](../api/_lib/prospect-queue.js): estatísticas da fila, substituição da fila pendente + inserção em lote e execução da RPC atômica `claim_next_prospect`.
 - [`api/_lib/prospects.js`](../api/_lib/prospects.js): seletores PostgREST, hidratação em memória de usuários e validadores compartilhados pelos endpoints `/api/prospects/*`.
 
 ### Telemetria (Vercel Custom Metrics)
@@ -74,6 +79,9 @@ Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../pa
 - `auth.send_otp` / `auth.send_otp_duration_ms`
 - `catalog.stats` / `catalog.stats_duration_ms`
 - `catalog.import` / `catalog.import_duration_ms`
+- `prospect_queue.stats` / `prospect_queue.stats_duration_ms`
+- `prospect_queue.import` / `prospect_queue.import_duration_ms`
+- `prospects.claim_next` / `prospects.claim_next_duration_ms`
 - `prospects.lookup` / `prospects.lookup_duration_ms`
 - `prospects.operations` / `prospects.duration_ms`
 

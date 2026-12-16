@@ -21,6 +21,26 @@ export function createProspectsApi(apiFetch) {
       return payload;
     },
 
+    async queueStats() {
+      const res = await apiFetch('/api/prospect-queue/stats');
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível consultar a fila de prospecção.');
+      }
+      return payload;
+    },
+
+    async claimNext() {
+      const res = await apiFetch('/api/prospects/next', {
+        method: 'POST',
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível buscar o próximo prospect.');
+      }
+      return payload;
+    },
+
     async create({ empresa_id, owner_user_id, notes }) {
       const body = { empresa_id };
       if (owner_user_id !== undefined) body.owner_user_id = owner_user_id;

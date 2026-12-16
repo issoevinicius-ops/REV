@@ -1433,3 +1433,32 @@ button {
   color: var(--ink-secondary);
 }
 
+.queue-status-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.count-pill.is-tonal {
+  background: var(--tonal-active-bg);
+  color: var(--tonal-active-icon);
+}
+
+.queue-replace-notice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+
+.queue-replace-notice svg {
+  flex-shrink: 0;
+  color: var(--tonal-active-icon);
+}

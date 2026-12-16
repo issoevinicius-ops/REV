@@ -223,13 +223,32 @@
                 </button>
               </div>
 
-              <button id="open-opp-capture-btn" class="btn-primary" type="button">
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                </svg>
-              <span>Nova prospecção</span>
-            </button>
+              <div class="opp-toolbar-actions">
+                <span id="opp-queue-hint" class="opp-queue-hint is-hidden"></span>
+
+                <button id="open-opp-capture-btn" class="btn-secondary" type="button">
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                  </svg>
+                  <span>Nova prospecção</span>
+                </button>
+
+                <button id="pull-next-prospect-btn" class="btn-primary" type="button">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path
+                      d="M2.5 4.25h6.5M2.5 8h4M2.5 11.75h6.5M8.75 8h5M11.75 5.75 14 8l-2.25 2.25"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <span>Buscar próximo</span>
+                </button>
+              </div>
           </div>
+
+          <div id="opp-queue-notice" class="opp-queue-notice is-hidden" role="status" aria-live="polite"></div>
 
           <div id="opp-cards-grid" class="opp-cards-grid"></div>
         </div>
@@ -258,6 +277,16 @@
               aria-controls="settings-panel-companies"
             >
               Base de empresas
+            </button>
+            <button
+              id="tab-prospect-list"
+              class="subnav-pill"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settings-panel-prospect-list"
+            >
+              Lista de prospecção
             </button>
           </div>
 
@@ -369,6 +398,94 @@
                   </div>
                   <div class="csv-metric-pill is-skipped">
                     <span class="csv-metric-value" id="csv-res-skipped">0</span>
+                    <span class="csv-metric-label">Ignoradas</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Submódulo: Lista de prospecção -->
+          <div id="settings-panel-prospect-list" class="is-hidden" role="tabpanel" aria-labelledby="tab-prospect-list">
+            <div class="submodule-header">
+              <div class="submodule-heading-group">
+                <h2 class="submodule-title">Lista de prospecção</h2>
+                <div class="queue-status-pills">
+                  <span id="queue-pending-badge" class="count-pill">— pendentes</span>
+                  <span id="queue-pulled-badge" class="count-pill">— já puxadas</span>
+                </div>
+              </div>
+              <span id="queue-last-sync" class="companies-meta-note"></span>
+            </div>
+
+            <div class="users-card companies-import-card">
+              <div class="queue-replace-notice">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.4" />
+                  <path d="M8 7.25V11.25M8 4.85V5.05" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+                <span>Uma nova importação substitui apenas a fila pendente atual. Empresas já puxadas permanecem no painel.</span>
+              </div>
+
+              <div id="queue-csv-dropzone" class="csv-dropzone" tabindex="0" role="button" aria-label="Selecionar ou arrastar arquivo CSV da lista de prospecção">
+                <input id="queue-csv-file-input" type="file" accept=".csv,text/csv" class="sr-only" />
+                <div class="csv-dropzone-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 16V4m0 0-4 4m4-4 4 4" />
+                    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                  </svg>
+                </div>
+                <p class="csv-dropzone-title">Arraste o arquivo CSV da lista ou clique para selecionar</p>
+                <p class="csv-dropzone-desc">
+                  Formato UTF-8 (separador <code>,</code> ou <code>;</code>) com a ordem de prioridade da fila.
+                </p>
+              </div>
+
+              <div id="queue-csv-validation-error" class="form-error is-hidden" role="alert"></div>
+
+              <div id="queue-csv-ready-state" class="csv-state-panel is-hidden">
+                <div class="csv-file-summary">
+                  <div class="csv-file-meta">
+                    <strong id="queue-csv-file-name" class="csv-file-name"></strong>
+                    <span id="queue-csv-file-stats" class="csv-file-stats"></span>
+                  </div>
+                  <div class="csv-file-actions">
+                    <button id="queue-csv-clear-btn" class="btn-secondary" type="button">Trocar arquivo</button>
+                    <button id="queue-csv-start-btn" class="btn-primary" type="button">Importar lista</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="queue-csv-progress-state" class="csv-state-panel is-hidden" aria-live="polite">
+                <div class="csv-progress-header">
+                  <span id="queue-csv-progress-label" class="csv-progress-label">Enviando lotes…</span>
+                  <span id="queue-csv-progress-counter" class="csv-progress-counter">0 empresas</span>
+                </div>
+                <div class="csv-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="queue-csv-progress-bar-wrap">
+                  <div id="queue-csv-progress-fill" class="csv-progress-fill" style="width: 0%"></div>
+                </div>
+                <div class="csv-progress-footer">
+                  <span id="queue-csv-batch-detail" class="csv-batch-detail">Preparando…</span>
+                  <button id="queue-csv-cancel-btn" class="btn-secondary" type="button">Cancelar</button>
+                </div>
+              </div>
+
+              <div id="queue-csv-result-state" class="csv-state-panel is-hidden">
+                <div class="csv-result-header">
+                  <strong id="queue-csv-result-title" class="csv-result-title">Lista de prospecção atualizada</strong>
+                  <button id="queue-csv-reset-btn" class="btn-secondary" type="button">Nova importação</button>
+                </div>
+                <div class="csv-result-metrics">
+                  <div class="csv-metric-pill is-created">
+                    <span class="csv-metric-value" id="queue-csv-res-inserted">0</span>
+                    <span class="csv-metric-label">Na fila</span>
+                  </div>
+                  <div class="csv-metric-pill is-updated">
+                    <span class="csv-metric-value" id="queue-csv-res-dedup">0</span>
+                    <span class="csv-metric-label">Duplicadas no lote</span>
+                  </div>
+                  <div class="csv-metric-pill is-skipped">
+                    <span class="csv-metric-value" id="queue-csv-res-skipped">0</span>
                     <span class="csv-metric-label">Ignoradas</span>
                   </div>
                 </div>
