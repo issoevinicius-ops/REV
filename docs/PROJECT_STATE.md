@@ -117,6 +117,6 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 
 ## 5. Próximos Passos Sugeridos
 
-- [ ] Coletar feedback de uso real no módulo **Oportunidades** (novos campos de trabalho, filtros ou ações no cartão/modal).
+- [ ] Coletar feedback de uso real no módulo **Prospecção** (novos campos de trabalho, filtros ou ações no cartão/modal).
 - [ ] (Opcional/Futuro) Ativar **Google OAuth** no Supabase Dashboard quando quiser oferecer login social além do código por e-mail.
 - [ ] Adicionar confirmação antes de excluir um usuário e incluir `favicon` minimalista.
