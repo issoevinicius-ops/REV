@@ -145,9 +145,11 @@ export function createProspectsModule({
     `;
     queueNoticeEl.classList.remove('is-hidden');
 
-    noticeTimer = setTimeout(() => {
-      hideQueueNotice();
-    }, 6000);
+    if (!showImportAction) {
+      noticeTimer = setTimeout(() => {
+        hideQueueNotice();
+      }, 6000);
+    }
   }
 
   function setPullLoading(loading) {

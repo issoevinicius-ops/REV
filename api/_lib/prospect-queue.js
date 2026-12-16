@@ -12,6 +12,19 @@ function parseExactCountFromContentRange(headerValue) {
   return Number.isFinite(total) && total >= 0 ? total : 0;
 }
 
+async function getPendingQueueCount({ supabaseUrl, secretKey }) {
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/prospect_queue?select=id&status=eq.pending`,
+    {
+      method: 'HEAD',
+      headers: buildServiceHeaders(secretKey, { Prefer: 'count=exact' }),
+      signal: AbortSignal.timeout(10_000),
+    }
+  );
+  if (!res.ok) return null;
+  return parseExactCountFromContentRange(res.headers.get('content-range'));
+}
+
 export async function getProspectQueueStats({ supabaseUrl }) {
   const secretKey = getSupabaseSecretKey();
   if (!supabaseUrl || !secretKey) {
@@ -89,26 +102,7 @@ export async function importProspectQueueBatch({
     };
   }
 
-  if (replacePending) {
-    const deleteRes = await fetch(
-      `${supabaseUrl}/rest/v1/prospect_queue?status=eq.pending`,
-      {
-        method: 'DELETE',
-        headers: buildServiceHeaders(secretKey, { Prefer: 'return=minimal' }),
-        signal: AbortSignal.timeout(15_000),
-      }
-    );
-
-    if (!deleteRes.ok) {
-      return {
-        ok: false,
-        status: 502,
-        outcome: 'upstream_error',
-        error: 'Não foi possível limpar a fila pendente anterior.',
-      };
-    }
-  }
-
+  // First-write-wins deduplication within batch to preserve CSV FIFO priority order
   const deduped = new Map();
   let skipped = 0;
 
@@ -119,17 +113,14 @@ export async function importProspectQueueBatch({
       continue;
     }
     if (!deduped.has(normalized.empresa_id_digits)) {
-      deduped.set(normalized.empresa_id_digits, {
-        ...normalized,
-        status: 'pending',
-        imported_by_user_id: importedByUserId || null,
-      });
+      deduped.set(normalized.empresa_id_digits, normalized);
     }
   }
 
   const payload = Array.from(deduped.values());
   const deduplicated = rows.length - skipped - payload.length;
 
+  // Validate before replacing: never wipe pending queue if batch has zero valid rows
   if (payload.length === 0) {
     return {
       ok: true,
@@ -141,17 +132,23 @@ export async function importProspectQueueBatch({
     };
   }
 
-  const insertRes = await fetch(`${supabaseUrl}/rest/v1/prospect_queue`, {
-    method: 'POST',
-    headers: buildServiceHeaders(secretKey, {
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal',
-    }),
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(20_000),
-  });
+  const rpcRes = await fetch(
+    `${supabaseUrl}/rest/v1/rpc/import_prospect_queue_batch`,
+    {
+      method: 'POST',
+      headers: buildServiceHeaders(secretKey, {
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify({
+        p_rows: payload,
+        p_imported_by_user_id: importedByUserId || null,
+        p_replace_pending: Boolean(replacePending),
+      }),
+      signal: AbortSignal.timeout(20_000),
+    }
+  );
 
-  if (!insertRes.ok) {
+  if (!rpcRes.ok) {
     return {
       ok: false,
       status: 502,
@@ -160,13 +157,17 @@ export async function importProspectQueueBatch({
     };
   }
 
+  const insertedCount = await rpcRes.json().catch(() => payload.length);
+
   return {
     ok: true,
     received: rows.length,
     valid: payload.length,
     deduplicated,
     skipped,
-    inserted: payload.length,
+    inserted: Number.isFinite(Number(insertedCount))
+      ? Number(insertedCount)
+      : payload.length,
   };
 }
 
@@ -217,12 +218,12 @@ export async function claimNextProspectFromQueue({
   }
 
   const prospect = attachUsers(claimedRows[0], usersMap);
-  const stats = await getProspectQueueStats({ supabaseUrl });
+  const pendingCount = await getPendingQueueCount({ supabaseUrl, secretKey });
 
   return {
     ok: true,
     empty: false,
     prospect,
-    pending_count: stats.ok ? stats.pending_count : null,
+    pending_count: pendingCount,
   };
 }

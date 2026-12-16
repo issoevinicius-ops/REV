@@ -48,6 +48,7 @@ export function createProspectListImportModule({ apiFetch, onQueueUpdated }) {
   let selectedFile = null;
   let parsedMeta = null;
   let isImporting = false;
+  let abortedByReset = false;
   let abortController = null;
 
   async function apiJson(url, options) {
@@ -96,7 +97,7 @@ export function createProspectListImportModule({ apiFetch, onQueueUpdated }) {
   }
 
   async function loadStats(force = false) {
-    if (statsLoaded && !force) return;
+    if (statsLoaded && !force) return true;
     try {
       const data = await apiJson('/api/prospect-queue');
       renderStats({
@@ -105,11 +106,13 @@ export function createProspectListImportModule({ apiFetch, onQueueUpdated }) {
         lastImportedAt: data?.last_imported_at ?? null,
       });
       statsLoaded = true;
+      return true;
     } catch {
       pendingBadge.textContent = '— pendentes';
       pendingBadge.classList.remove('is-tonal');
       pulledBadge.textContent = '— já puxadas';
       lastSyncEl.textContent = '';
+      return false;
     }
   }
 
@@ -275,22 +278,31 @@ export function createProspectListImportModule({ apiFetch, onQueueUpdated }) {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     }
 
+    if (abortedByReset) {
+      abortedByReset = false;
+      return;
+    }
+
     resultTitleEl.textContent = cancelled
       ? 'Importação cancelada pelo usuário'
       : failed
         ? `Importação interrompida no lote ${batchNumber}`
-        : 'Lista de prospecção atualizada';
+        : batchNumber === 0
+          ? 'Nenhuma empresa válida encontrada no arquivo'
+          : 'Lista de prospecção atualizada';
     resInsertedEl.textContent = formatNumber(totalInserted);
     resDedupEl.textContent = formatNumber(totalDedup);
     resSkippedEl.textContent = formatNumber(totalSkipped);
     setStage('result');
 
-    await loadStats(true);
-    onQueueUpdated?.(pendingCount);
+    const ok = await loadStats(true);
+    if (ok) {
+      onQueueUpdated?.(pendingCount);
+    }
   }
 
-  function resetSelection() {
-    if (isImporting) return;
+  function resetSelection(force = false) {
+    if (isImporting && !force) return;
     selectedFile = null;
     parsedMeta = null;
     fileInput.value = '';
@@ -331,9 +343,12 @@ export function createProspectListImportModule({ apiFetch, onQueueUpdated }) {
     if (file) selectFile(file);
   });
 
-  clearBtn.addEventListener('click', resetSelection);
-  resetBtn.addEventListener('click', resetSelection);
-  startBtn.addEventListener('click', startImport);
+  clearBtn.addEventListener('click', () => resetSelection(false));
+  resetBtn.addEventListener('click', () => resetSelection(false));
+  startBtn.addEventListener('click', () => {
+    abortedByReset = false;
+    startImport();
+  });
   cancelBtn.addEventListener('click', () => {
     abortController?.abort();
   });
@@ -345,8 +360,9 @@ export function createProspectListImportModule({ apiFetch, onQueueUpdated }) {
     reset: () => {
       statsLoaded = false;
       pendingCount = 0;
+      abortedByReset = isImporting;
       abortController?.abort();
-      resetSelection();
+      resetSelection(true);
       pendingBadge.textContent = '— pendentes';
       pendingBadge.classList.remove('is-tonal');
       pulledBadge.textContent = '— já puxadas';

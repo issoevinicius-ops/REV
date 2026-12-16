@@ -293,7 +293,7 @@
           <div id="settings-panel-users" role="tabpanel" aria-labelledby="tab-users">
             <div class="submodule-header">
               <div class="submodule-heading-group">
-                <h1 class="submodule-title">Usuários</h1>
+                <h2 class="submodule-title">Usuários</h2>
                 <span id="users-count-badge" class="count-pill">0</span>
               </div>
 
@@ -382,7 +382,7 @@
                 </div>
               </div>
 
-              <div id="csv-result-state" class="csv-state-panel is-hidden">
+              <div id="csv-result-state" class="csv-state-panel is-hidden" aria-live="polite">
                 <div class="csv-result-header">
                   <strong id="csv-result-title" class="csv-result-title">Importação concluída</strong>
                   <button id="csv-reset-btn" class="btn-secondary" type="button">Nova importação</button>
@@ -732,10 +732,10 @@
 
               <form id="opp-extra-contact-form" class="extra-contact-form is-hidden" novalidate>
                 <div class="extra-contact-grid">
-                  <input id="opp-contact-name" class="field-input input-compact" type="text" maxlength="160" placeholder="Nome *" required />
-                  <input id="opp-contact-role" class="field-input input-compact" type="text" maxlength="120" placeholder="Cargo / papel" />
-                  <input id="opp-contact-phone" class="field-input input-compact" type="text" maxlength="40" placeholder="Telefone / WhatsApp" />
-                  <input id="opp-contact-email" class="field-input input-compact" type="email" maxlength="254" placeholder="E-mail" />
+                  <input id="opp-contact-name" class="field-input input-compact" type="text" maxlength="160" placeholder="Nome *" aria-label="Nome do contato" required />
+                  <input id="opp-contact-role" class="field-input input-compact" type="text" maxlength="120" placeholder="Cargo / papel" aria-label="Cargo ou papel do contato" />
+                  <input id="opp-contact-phone" class="field-input input-compact" type="text" maxlength="40" placeholder="Telefone / WhatsApp" aria-label="Telefone ou WhatsApp do contato" />
+                  <input id="opp-contact-email" class="field-input input-compact" type="email" maxlength="254" placeholder="E-mail" aria-label="E-mail do contato" />
                 </div>
                 <div class="extra-contact-actions">
                   <button id="opp-cancel-contact-btn" class="btn-secondary btn-compact" type="button">Cancelar</button>

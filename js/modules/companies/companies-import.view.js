@@ -42,6 +42,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
   let selectedFile = null;
   let parsedMeta = null;
   let isImporting = false;
+  let abortedByReset = false;
   let abortController = null;
 
   async function apiJson(url, options) {
@@ -226,22 +227,27 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     }
 
-    resultTitleEl.textContent = cancelled
-      ? 'Importação cancelada pelo usuário'
-      : failed
-        ? `Importação interrompida no lote ${batchNumber}`
-        : 'Importação concluída';
-    resUpsertedEl.textContent = formatNumber(totalUpserted);
-    resDedupEl.textContent = formatNumber(totalDedup);
-    resSkippedEl.textContent = formatNumber(totalSkipped);
-    setStage('result');
+      if (abortedByReset) {
+        abortedByReset = false;
+        return;
+      }
 
-    await loadStats(true);
-    onCompaniesUpdated?.();
-  }
+      resultTitleEl.textContent = cancelled
+        ? 'Importação cancelada pelo usuário'
+        : failed
+          ? `Importação interrompida no lote ${batchNumber}`
+          : 'Importação concluída';
+      resUpsertedEl.textContent = formatNumber(totalUpserted);
+      resDedupEl.textContent = formatNumber(totalDedup);
+      resSkippedEl.textContent = formatNumber(totalSkipped);
+      setStage('result');
 
-  function resetSelection() {
-    if (isImporting) return;
+      await loadStats(true);
+      onCompaniesUpdated?.();
+    }
+
+  function resetSelection(force = false) {
+    if (isImporting && !force) return;
     selectedFile = null;
     parsedMeta = null;
     fileInput.value = '';
@@ -282,9 +288,12 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     if (file) selectFile(file);
   });
 
-  clearBtn.addEventListener('click', resetSelection);
-  resetBtn.addEventListener('click', resetSelection);
-  startBtn.addEventListener('click', startImport);
+  clearBtn.addEventListener('click', () => resetSelection(false));
+  resetBtn.addEventListener('click', () => resetSelection(false));
+  startBtn.addEventListener('click', () => {
+    abortedByReset = false;
+    startImport();
+  });
   cancelBtn.addEventListener('click', () => {
     abortController?.abort();
   });
@@ -294,8 +303,9 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     isImporting: () => isImporting,
     reset: () => {
       statsLoaded = false;
+      abortedByReset = isImporting;
       abortController?.abort();
-      resetSelection();
+      resetSelection(true);
       countBadge.textContent = '—';
       lastSyncEl.textContent = '';
     },
