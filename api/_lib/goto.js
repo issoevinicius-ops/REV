@@ -93,6 +93,9 @@ function decryptToken(payload) {
     const iv = Buffer.from(parts[1], 'base64url');
     const tag = Buffer.from(parts[2], 'base64url');
     const encrypted = Buffer.from(parts[3], 'base64url');
+    if (iv.length !== 12 || tag.length !== 16 || encrypted.length === 0) {
+      return null;
+    }
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
@@ -109,10 +112,10 @@ export function resolveGoToRedirectUri(request) {
 
   const forwardedHost = (request.headers.get('x-forwarded-host') || '').split(',')[0].trim();
   const host = forwardedHost || (request.headers.get('host') || '').trim();
-  const forwardedProto = (request.headers.get('x-forwarded-proto') || '').split(',')[0].trim();
 
-  if (host) {
-    const proto = forwardedProto || (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
+  if (host && /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) {
+    const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+    const proto = isLocal ? 'http' : 'https';
     return `${proto}://${host}/api/goto/oauth/callback`;
   }
 
@@ -531,17 +534,27 @@ export async function disconnectUserGoTo(userId) {
 
 async function persistRefreshedTokens(userId, patch) {
   const { supabaseUrl, secretKey } = getSupabaseServiceContext();
-  await fetch(
-    `${supabaseUrl}/rest/v1/user_goto_connections?user_id=eq.${encodeURIComponent(String(userId))}`,
-    {
-      method: 'PATCH',
-      headers: buildServiceHeaders(secretKey, {
-        'Content-Type': 'application/json',
-      }),
-      body: JSON.stringify(patch),
-      signal: AbortSignal.timeout(8_000),
+  const maxAttempts = patch?.encrypted_refresh_token ? 2 : 1;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/user_goto_connections?user_id=eq.${encodeURIComponent(String(userId))}`,
+        {
+          method: 'PATCH',
+          headers: buildServiceHeaders(secretKey, {
+            'Content-Type': 'application/json',
+          }),
+          body: JSON.stringify(patch),
+          signal: AbortSignal.timeout(8_000),
+        }
+      );
+      if (res.ok) return true;
+    } catch {
+      // retry once if rotated refresh_token
     }
-  ).catch(() => null);
+  }
+  return false;
 }
 
 export async function completeUserGoToOAuth({ code, state }) {
@@ -567,7 +580,10 @@ export async function getUserGoToAccessToken(userId, { forceRefresh = false } = 
 
   const existingPromise = userRefreshPromises.get(numericUserId);
   if (existingPromise) {
-    return existingPromise;
+    if (!forceRefresh) {
+      return existingPromise;
+    }
+    await existingPromise.catch(() => null);
   }
 
   const pending = (async () => {
@@ -597,6 +613,7 @@ export async function getUserGoToAccessToken(userId, { forceRefresh = false } = 
 
       const refreshToken = decryptToken(row.encrypted_refresh_token);
       if (!refreshToken) {
+        await disconnectUserGoTo(numericUserId).catch(() => null);
         throw createGoToError(
           'Sua conexão com o GoTo Connect precisa ser refeita. Reconecte sua conta.',
           412,
@@ -611,7 +628,7 @@ export async function getUserGoToAccessToken(userId, { forceRefresh = false } = 
 
       if (!res.ok) {
         if (res.status === 400 || res.status === 401) {
-          clearUserGoToCache(numericUserId);
+          await disconnectUserGoTo(numericUserId).catch(() => clearUserGoToCache(numericUserId));
           throw createGoToError(
             'Sua conexão com o GoTo Connect expirou. Reconecte sua conta para ligar.',
             412,

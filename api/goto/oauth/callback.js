@@ -2,10 +2,20 @@ import { metric } from '@vercel/functions';
 import { completeUserGoToOAuth } from '../../_lib/goto.js';
 import { NO_STORE } from '../../_lib/prospects.js';
 
+const OAUTH_ERROR_MESSAGES = {
+  access_denied: 'Autorização cancelada no GoTo Connect.',
+  invalid_request: 'Solicitação OAuth inválida no GoTo Connect.',
+  unauthorized_client: 'Aplicativo GoTo Connect não autorizado para esta operação.',
+  invalid_scope: 'Permissões solicitadas no GoTo Connect são inválidas.',
+  server_error: 'Erro temporário no servidor do GoTo Connect. Tente novamente.',
+  temporarily_unavailable: 'GoTo Connect temporariamente indisponível. Tente novamente.',
+};
+
 function escapeHtmlAttr(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
@@ -25,70 +35,7 @@ function renderCallbackHtml({ ok, lineNumber = '', lineName = '', principal = ''
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtmlAttr(title)} — Rev</title>
-  <style>
-    :root { color-scheme: light; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #F2F4F7;
-      color: #111827;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-      padding: 24px;
-    }
-    .card {
-      width: 100%;
-      max-width: 400px;
-      background: #FFFFFF;
-      border: 1px solid #E5E7EB;
-      border-radius: 14px;
-      padding: 24px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-      text-align: center;
-    }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 40px;
-      height: 40px;
-      border-radius: 999px;
-      margin-bottom: 12px;
-      font-size: 18px;
-      font-weight: 600;
-      background: ${ok ? '#E8F5E9' : '#FEE2E2'};
-      color: ${ok ? '#137333' : '#B91C1C'};
-    }
-    h1 {
-      margin: 0 0 8px;
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-    }
-    p {
-      margin: 0 0 18px;
-      font-size: 13.5px;
-      line-height: 1.5;
-      color: #4B5563;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 36px;
-      padding: 0 16px;
-      border-radius: 9px;
-      border: 1px solid #D1D5DB;
-      background: #FFFFFF;
-      color: #111827;
-      font-size: 13px;
-      font-weight: 500;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    .btn:hover { background: #F9FAFB; }
-  </style>
+  <link rel="stylesheet" href="/css/goto-callback.css" />
   <script src="/js/goto-callback.js" defer></script>
 </head>
 <body>
@@ -101,7 +48,7 @@ function renderCallbackHtml({ ok, lineNumber = '', lineName = '', principal = ''
     data-principal="${escapeHtmlAttr(principal)}"
     data-error="${escapeHtmlAttr(error)}"
   >
-    <div class="badge" aria-hidden="true">${ok ? '✓' : '!'}</div>
+    <div class="badge ${ok ? 'is-ok' : 'is-error'}" aria-hidden="true">${ok ? '✓' : '!'}</div>
     <h1>${escapeHtmlAttr(heading)}</h1>
     <p>${detail}</p>
     <a id="goto-back-link" class="btn" href="/#prospeccao">Voltar para o Rev</a>
@@ -125,15 +72,12 @@ export default {
       }
 
       const url = new URL(request.url);
-      const oauthError = url.searchParams.get('error');
-      const oauthErrorDesc = url.searchParams.get('error_description');
+      const oauthError = (url.searchParams.get('error') || '').trim();
 
       if (oauthError) {
         outcome = 'oauth_denied';
         const message =
-          oauthError === 'access_denied'
-            ? 'Autorização cancelada no GoTo Connect.'
-            : oauthErrorDesc || 'O GoTo Connect recusou a autorização.';
+          OAUTH_ERROR_MESSAGES[oauthError] || 'O GoTo Connect não concluiu a autorização.';
 
         return new Response(renderCallbackHtml({ ok: false, error: message }), {
           status: 400,

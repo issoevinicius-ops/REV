@@ -18,6 +18,15 @@
       // ignore cross-origin postMessage errors
     }
 
+    const backLink = document.getElementById('goto-back-link');
+    if (backLink) {
+      backLink.textContent = 'Fechar janela';
+      backLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.close();
+      });
+    }
+
     if (payload.ok) {
       setTimeout(() => {
         window.close();

@@ -603,6 +603,9 @@ export function createCallModal({ api, onGoToConnected }) {
     } catch (err) {
       if (sessionId !== callSessionId || state.ended) return;
       const isNotConnected = err?.code === 'goto_not_connected' || err?.status === 412;
+      if (isNotConnected) {
+        onGoToConnected?.({ connected: false });
+      }
       await finalizeCall(state, {
         outcome: 'failed',
         keepOpenWithError: err?.message || 'Não foi possível iniciar a ligação via WebRTC.',

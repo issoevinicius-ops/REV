@@ -42,7 +42,7 @@ export async function openGoToOAuthPopup(api) {
     };
 
     const onMessage = (event) => {
-      if (event.origin !== window.location.origin) return;
+      if (event.origin !== window.location.origin || event.source !== popup) return;
       const data = event.data;
       if (!data || data.type !== 'rev:goto-oauth') return;
 
