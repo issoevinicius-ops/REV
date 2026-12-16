@@ -53,7 +53,7 @@ export function normalizeDialString(rawPhone) {
   if (!trimmed || trimmed.length > 64) return null;
 
   const hasPlus = trimmed.startsWith('+');
-  const withoutExtension = trimmed.replace(/(?:ramal|ext\.?|r\.?|x)\s*\d+.*$/i, '').trim();
+  const withoutExtension = trimmed.replace(/\b(?:ramal|ext\.?|r\.?|x)\s*\d+.*$/i, '').trim();
   const digits = withoutExtension.replace(/\D/g, '');
 
   if (hasPlus) {
@@ -125,7 +125,7 @@ export async function exchangeGoToToken() {
 
       if (!res.ok) {
         const err = new Error('Falha na autenticação com o GoTo Connect.');
-        err.status = res.status >= 500 ? 502 : res.status;
+        err.status = 502;
         err.code = 'goto_auth_failed';
         err.isSafeMessage = true;
         throw err;
@@ -271,18 +271,32 @@ export async function initiateGoToCall({ phone }) {
       line = await resolvePrimaryLine(accessToken);
       res = await postGoToCall(accessToken, line.lineId, dialString);
     } catch (err) {
-      if (err?.status === 401 && attempt === 0) {
+      if (err?.status === 401) {
         clearGoToCache();
-        accessToken = await exchangeGoToToken();
-        continue;
+        if (attempt === 0) {
+          accessToken = await exchangeGoToToken();
+          continue;
+        }
+        const authErr = new Error('Falha de autenticação na GoTo Connect. Verifique as credenciais.');
+        authErr.status = 502;
+        authErr.code = 'goto_unauthorized';
+        authErr.isSafeMessage = true;
+        throw authErr;
       }
       throw err;
     }
 
-    if (res.status === 401 && attempt === 0) {
+    if (res.status === 401) {
       clearGoToCache();
-      accessToken = await exchangeGoToToken();
-      continue;
+      if (attempt === 0) {
+        accessToken = await exchangeGoToToken();
+        continue;
+      }
+      const authErr = new Error('Falha de autenticação na GoTo Connect. Verifique as credenciais.');
+      authErr.status = 502;
+      authErr.code = 'goto_unauthorized';
+      authErr.isSafeMessage = true;
+      throw authErr;
     }
 
     break;

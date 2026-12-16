@@ -561,8 +561,11 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
       }, 2000);
 
       if (result?.interaction) {
-        interactionsCache = [result.interaction, ...interactionsCache];
-        renderTimeline({ isLoading: false });
+        const exists = interactionsCache.some((item) => item.id === result.interaction.id);
+        if (!exists) {
+          interactionsCache = [result.interaction, ...interactionsCache];
+          renderTimeline({ isLoading: false });
+        }
       }
     } catch (err) {
       if (sessionId === drawerSessionId && activeOpportunity?.id === targetProspectId) {
