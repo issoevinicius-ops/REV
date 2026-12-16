@@ -82,7 +82,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
   async function loadStats(force = false) {
     if (statsLoaded && !force) return;
     try {
-      const data = await apiJson('/api/catalog/stats');
+      const data = await apiJson('/api/catalog');
       countBadge.textContent = formatNumber(data?.total_companies || 0);
       lastSyncEl.textContent = formatSyncDateTime(data?.last_updated_at);
       statsLoaded = true;
@@ -119,7 +119,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     let attempt = 0;
     while (true) {
       try {
-        return await apiJson('/api/catalog/import', {
+        return await apiJson('/api/catalog', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal,

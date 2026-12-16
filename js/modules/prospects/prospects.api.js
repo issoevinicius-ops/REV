@@ -22,7 +22,7 @@ export function createProspectsApi(apiFetch) {
     },
 
     async queueStats() {
-      const res = await apiFetch('/api/prospect-queue/stats');
+      const res = await apiFetch('/api/prospect-queue');
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(payload.error || 'Não foi possível consultar a fila de prospecção.');

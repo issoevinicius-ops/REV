@@ -98,7 +98,7 @@ export function createProspectListImportModule({ apiFetch, onQueueUpdated }) {
   async function loadStats(force = false) {
     if (statsLoaded && !force) return;
     try {
-      const data = await apiJson('/api/prospect-queue/stats');
+      const data = await apiJson('/api/prospect-queue');
       renderStats({
         pending: data?.pending_count ?? 0,
         pulled: data?.pulled_count ?? 0,
@@ -141,7 +141,7 @@ export function createProspectListImportModule({ apiFetch, onQueueUpdated }) {
     let attempt = 0;
     while (true) {
       try {
-        return await apiJson('/api/prospect-queue/import', {
+        return await apiJson('/api/prospect-queue', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal,
