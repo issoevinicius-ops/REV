@@ -1,6 +1,6 @@
 # Rev — Estado Atual do Projeto (`PROJECT_STATE.md`)
 
-> **Última atualização:** 2026-12-15  
+> **Última atualização:** 2026-12-16  
 > **Branch principal:** `main` (`issoevinicius-ops/REV`)  
 > **URL de Produção:** `https://rev.revbox.com.br` (domínio customizado ativo com HTTPS · alias `https://rev-two-chi.vercel.app` protegido por Vercel SSO)
 
@@ -8,12 +8,12 @@
 
 ## 1. Resumo Executivo (Onde Estamos)
 
-A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth Gate (Email OTP + Allowlist), o módulo **`Oportunidades`** (conectado sob demanda ao Google Sheets via API v4 + Service Account) e o módulo **`Configurações → Usuários`** estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
+A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth Gate (Email OTP + Allowlist), o controle de acesso por módulo (`allowed_modules`), o módulo **`Oportunidades`** (conectado sob demanda ao Google Sheets via API v4 + Service Account, com modal centralizado de 3 folhas e timeline vertical) e o módulo **`Configurações → Usuários`** estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
 
 | Camada | Recurso | Região / Stack | Status |
 |---|---|---|---|
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
-| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_BZUZxLCVRBGKV5U5d3p67B7S96jR` · produção ativa com Google Sheets API v4) |
+| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_GZMRXwQZULVUDyJbHkfWWZYZxB2L` · produção ativa com permissões por módulo) |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
 | **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 4 tabelas (`public.users`, `public.opportunities`, `public.opportunity_contacts`, `public.opportunity_interactions`) |
 | **Integração Env** | Variáveis Supabase + Google Sheets API v4 (`GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`) | `production`, `preview`, `development` | **Configuradas na Vercel (encrypted) e Validadas** |
@@ -67,7 +67,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
     - Aplicadas migrations `20261215142920_add_opportunity_contacts_and_interactions` e `20261215150705_remove_planilha_wording` criando `public.opportunity_contacts` e `public.opportunity_interactions` (append-only) com triggers automáticos de timeline (`imported`, `owner_changed`, `contact_added`, sem expor o termo "planilha") e RLS Zero-Trust (`0` alertas em tabelas/RLS).
     - Criados [`api/_lib/opportunities.js`](../api/_lib/opportunities.js), [`api/opportunities/[id].js`](../api/opportunities/%5Bid%5D.js) (single-fetch PostgREST embedding), [`api/opportunities/[id]/contacts.js`](../api/opportunities/%5Bid%5D/contacts.js) e [`api/opportunities/[id]/interactions.js`](../api/opportunities/%5Bid%5D/interactions.js).
     - Substituído o slide-over drawer por modal centralizado amplo (`1240×780px` desktop, segmented tabs no tablet/mobile) com 3 folhas independentes: **Folha 1** (Dados da importação), **Folha 2** (Contatos encontrados no topo + Registrar interação com `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (Timeline vertical cronológica) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
-14. **Segurança e Visibilidade de Módulos por Usuário (2026-12-15):**
+14. **Segurança e Visibilidade de Módulos por Usuário (`8f77575`, 2026-12-15):**
     - Aplicada migration `20261215190435_add_user_allowed_modules` adicionando `allowed_modules text[]` em `public.users` (com backfill completo para usuários existentes), função `private.has_module_access(text)` e policies RLS por módulo em `public.users`, `public.opportunities`, `public.opportunity_contacts` e `public.opportunity_interactions` (`0` alertas em tabelas/RLS).
     - Protegidas todas as rotas `/api/users` (`POST/PATCH/DELETE` exigem `settings`, com bloqueio de auto-remoção) e `/api/opportunities/*` (exigem `opportunities`, retornando `403` sem permissão).
     - Adicionadas checkboxes de **Módulos de acesso** no modal de cadastro/edição de usuário, pills na tabela de Usuários, ocultação dinâmica no rail lateral e estado vazio `#no-modules-state` para usuários sem módulos liberados.
@@ -76,17 +76,17 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 
 ## 3. O que Está Ativo e Funcionando
 
-- **Auth Gate (Email OTP + Allowlist):** acesso bloqueado por padrão; após autenticar, abre diretamente em **`#oportunidades`**.
+- **Auth Gate (Email OTP + Allowlist):** acesso bloqueado por padrão; após autenticar, `resolveDefaultRoute()` redireciona automaticamente para o primeiro módulo liberado em `allowed_modules` (`#oportunidades` → `#configuracoes/usuarios` → `#no-modules-state`).
 - **Topbar & Rail Lateral (`80px`, Light-only):**
-  - Rail topo: medalhão circular com iniciais do usuário autenticado (clique retorna para **Oportunidades**).
-  - Rail centro: ícone geométrico de **Oportunidades** com tooltip no hover.
-  - Rail rodapé: engrenagem `D6` de **Configurações** (`#configuracoes/usuarios`).
+  - Topbar: exibe o **nome do módulo ativo** à esquerda (`Oportunidades` + contador contextual, ou `Configurações`; fallback `Rev` em `#no-modules-state`) e e-mail + `Sair` à direita.
+  - Rail topo: medalhão circular com iniciais do usuário autenticado (clique retorna ao primeiro módulo permitido).
+  - Rail módulos/rodapé: ícones de **Oportunidades** e engrenagem `D6` de **Configurações** (`#configuracoes/usuarios`) exibidos dinamicamente conforme `allowed_modules`.
 - **Módulo `Oportunidades` (`#oportunidades`):**
-  - Grid responsivo de cartões (sem estágios/Kanban) com humanização dos 12 campos da planilha (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
-  - Modal **Nova oportunidade** (busca sob demanda por ID ou CNPJ nas `188.294` linhas da planilha via **Google Sheets API v4 + Service Account**, cache `A2:B` em memória por 5 min + `batchGet`, trava 1× por `empresa_id`, suporte a múltiplos resultados por CNPJ).
-  - Slide-over Drawer lateral para editar **Responsável** e **Notas** e acionar contatos em 1 clique.
+  - Grid responsivo compacto (`minmax(264px, 1fr)`, até 2 chips + `+N`) humanizando os 12 campos da base corporativa (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
+  - Modal **Nova oportunidade** (busca sob demanda por ID ou CNPJ via **Google Sheets API v4 + Service Account**, cache `A2:B` em memória por 5 min + `batchGet`, trava 1× por `empresa_id`, suporte a múltiplos resultados por CNPJ).
+  - **Modal Centralizado Amplo de 3 Folhas:** **Folha 1** (`Dados da importação`), **Folha 2** (`Inserções & Trabalho` com **Contatos encontrados** adicionais e **Registrar interação** para `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (`Histórico` em timeline vertical) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
 - **Submódulo `Configurações → Usuários` (`#configuracoes/usuarios`):**
-  - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS.
+  - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS por módulo, com checkboxes de **Módulos de acesso**, coluna **Acesso** e trava anti-auto-remoção de `Configurações`.
 
 ---
 
@@ -107,6 +107,6 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 
 ## 5. Próximos Passos Sugeridos
 
-- [ ] Coletar feedback de uso real no módulo **Oportunidades** (novos campos de trabalho, filtros ou ações no cartão/Drawer).
+- [ ] Coletar feedback de uso real no módulo **Oportunidades** (novos campos de trabalho, filtros ou ações no cartão/modal).
 - [ ] (Opcional/Futuro) Ativar **Google OAuth** no Supabase Dashboard quando quiser oferecer login social além do código por e-mail.
 - [ ] Adicionar confirmação antes de excluir um usuário e incluir `favicon` minimalista.

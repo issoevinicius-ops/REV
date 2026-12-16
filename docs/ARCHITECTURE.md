@@ -1,6 +1,6 @@
 # Rev — Arquitetura Técnica (`ARCHITECTURE.md`)
 
-> **Última atualização:** 2026-12-15
+> **Última atualização:** 2026-12-16
 
 ---
 
@@ -32,12 +32,12 @@ Arquivos principais:
 
 | Arquivo | Responsabilidade |
 |---|---|
-| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + e-mail/Sair), módulo **Oportunidades** (padrão pós-login), módulo `Configurações → Usuários`, modal de captura 1× e Slide-over Drawer. |
-| [`styles.css`](../styles.css) + [`css/opportunities.css`](../css/opportunities.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, grid de cartões de Oportunidades, modal de lookup e Slide-over Drawer). |
-| [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, roteamento por hash (`#oportunidades` padrão pós-login e `#configuracoes/usuarios`) e módulos. |
+| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + e-mail/Sair), módulo **Oportunidades**, módulo `Configurações → Usuários` (com checkboxes de módulos), `#no-modules-state`, modal de captura 1× e **Modal Centralizado de 3 Folhas**. |
+| [`styles.css`](../styles.css) + [`css/opportunities.css`](../css/opportunities.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, checkboxes/pills de módulos, grid compacto de cartões de Oportunidades, modal de lookup, Modal Centralizado de 3 Folhas e timeline vertical). |
+| [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, visibilidade do rail por `allowed_modules`, roteamento por hash (`#oportunidades`, `#configuracoes/usuarios` e fallback `#no-modules-state`) e módulos. |
 | [`js/core/`](../js/core/) | `auth.js` (Auth Gate + SWR config), `api.js` (`apiFetch` com Bearer JWT) e `dom.js` (`escapeHtml`, `getInitials`, `copyToClipboard`). |
-| [`js/modules/users/users.view.js`](../js/modules/users/users.view.js) | Submódulo `Configurações → Usuários` (CRUD autenticado de 3 campos). |
-| [`js/modules/opportunities/`](../js/modules/opportunities/) | `dictionary.js` (humanização dos 12 campos brutos do Sheets + deduplicação de contatos), `opportunities.api.js`, `opportunities.view.js` (grid de cartões sem estágios), `capture.modal.js` (busca por ID/CNPJ com múltiplos resultados) e `opportunity.drawer.js` (painel lateral de trabalho). |
+| [`js/modules/users/users.view.js`](../js/modules/users/users.view.js) | Submódulo `Configurações → Usuários` (CRUD autenticado com checkboxes de `allowed_modules`, pills de acesso e trava visual no próprio usuário). |
+| [`js/modules/opportunities/`](../js/modules/opportunities/) | `dictionary.js` (humanização dos 12 campos da base + deduplicação de contatos), `opportunities.api.js`, `opportunities.view.js` (grid compacto sem estágios), `capture.modal.js` (busca por ID/CNPJ com múltiplos resultados) e `opportunity.drawer.js` (Modal Centralizado de 3 Folhas: importação, contatos adicionais + registrar interação com `Nota`, timeline vertical e responsável no rodapé). |
 
 ---
 
@@ -52,15 +52,15 @@ Todos os endpoints executam em **Node.js Web Fetch Handler** na região `gru1` (
 | [`api/auth-config.js`](../api/auth-config.js) | `GET` | Pública | Retorna `{ supabaseUrl, supabaseKey }` com `Cache-Control: public, max-age=300, stale-while-revalidate=86400`. |
 | [`api/auth/send-otp.js`](../api/auth/send-otp.js) | `POST` | Pública (Allowlist server-side) | Verifica `public.users` via `SUPABASE_SECRET_KEY`; só dispara OTP no GoTrue se o e-mail existir, retornando `200 { ok: true }` neutro. |
 | [`api/session.js`](../api/session.js) | `GET` | `Bearer <JWT>` | Valida sessão via `authenticateRequest()` e retorna `{ user }` (ou `{ user, users }` quando `?include=users`), com `Cache-Control: no-store`. |
-| [`api/users.js`](../api/users.js) | `GET/POST/PATCH/DELETE` | `Bearer <JWT>` | CRUD de `public.users` sob o JWT do usuário + RLS (`Cache-Control: no-store`). |
-| [`api/opportunities/lookup.js`](../api/opportunities/lookup.js) | `GET` | `Bearer <JWT>` | Consulta sob demanda na planilha via Google Sheets API v4 (`api/_lib/sheets.js`) por ID ou CNPJ + marca `already_imported` contra `public.opportunities`. |
-| [`api/opportunities/index.js`](../api/opportunities/index.js) | `GET/POST/PATCH` | `Bearer <JWT>` | Lista oportunidades, cria 1× (re-consultando a planilha no servidor antes de gravar) e atualiza `notes` / `owner_user_id`. |
-| [`api/opportunities/[id].js`](../api/opportunities/%5Bid%5D.js) | `GET/PATCH` | `Bearer <JWT>` | Single-fetch com embedding PostgREST (`opportunity`, `contacts`, `interactions`) para o modal de 3 folhas e atualização de `notes` / `owner_user_id`. |
-| [`api/opportunities/[id]/contacts.js`](../api/opportunities/%5Bid%5D/contacts.js) | `POST/DELETE` | `Bearer <JWT>` | Cadastra e remove contatos adicionais encontrados na empresa (dispara evento `contact_added` via trigger). |
-| [`api/opportunities/[id]/interactions.js`](../api/opportunities/%5Bid%5D/interactions.js) | `POST` | `Bearer <JWT>` | Registra interações manuais (`whatsapp`, `call`, `email`, `meeting`, `note`) na timeline vertical. |
+| [`api/users.js`](../api/users.js) | `GET/POST/PATCH/DELETE` | `Bearer <JWT>` (`settings` em `POST/PATCH/DELETE`) | `GET` retorna usuários para hidratação de sessão/responsável; `POST/PATCH/DELETE` exigem módulo `settings` (`403` caso contrário), validam `allowed_modules` e impedem auto-remoção de `settings` (`Cache-Control: no-store`). |
+| [`api/opportunities/lookup.js`](../api/opportunities/lookup.js) | `GET` | `Bearer <JWT>` + `opportunities` | Consulta sob demanda na base via Google Sheets API v4 (`api/_lib/sheets.js`) por ID ou CNPJ + marca `already_imported` contra `public.opportunities`. |
+| [`api/opportunities/index.js`](../api/opportunities/index.js) | `GET/POST/PATCH` | `Bearer <JWT>` + `opportunities` | Lista oportunidades, cria 1× (re-consultando a base no servidor antes de gravar) e atualiza `notes` / `owner_user_id`. |
+| [`api/opportunities/[id].js`](../api/opportunities/%5Bid%5D.js) | `GET/PATCH` | `Bearer <JWT>` + `opportunities` | Single-fetch com embedding PostgREST (`opportunity`, `contacts`, `interactions`) para o modal de 3 folhas e atualização de `notes` / `owner_user_id`. |
+| [`api/opportunities/[id]/contacts.js`](../api/opportunities/%5Bid%5D/contacts.js) | `POST/DELETE` | `Bearer <JWT>` + `opportunities` | Cadastra e remove contatos adicionais encontrados na empresa (dispara evento `contact_added` via trigger). |
+| [`api/opportunities/[id]/interactions.js`](../api/opportunities/%5Bid%5D/interactions.js) | `POST` | `Bearer <JWT>` + `opportunities` | Registra interações manuais (`whatsapp`, `call`, `email`, `meeting`, `note`) na timeline vertical. |
 
 ### Helpers Compartilhados
-- [`api/_lib/auth.js`](../api/_lib/auth.js): fast-fail local de JWT + `Promise.all` em GoTrue (`/auth/v1/user`) e PostgREST (`/rest/v1/users`) com checagem estrita de sessão e allowlist.
+- [`api/_lib/auth.js`](../api/_lib/auth.js): fast-fail local de JWT + `Promise.all` em GoTrue (`/auth/v1/user`) e PostgREST (`/rest/v1/users`) com checagem estrita de sessão, allowlist e `hasModuleAccess()`.
 - [`api/_lib/opportunities.js`](../api/_lib/opportunities.js): seletores PostgREST, hidratação em memória de usuários e validadores compartilhados pelos endpoints `/api/opportunities/*`.
 - [`api/_lib/sheets.js`](../api/_lib/sheets.js): cliente nativo Node.js (`crypto` JWT RS256, zero dependências extras) para **Google Sheets API v4** via Service Account (`GOOGLE_SHEETS_SPREADSHEET_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON` ou `EMAIL`/`PRIVATE_KEY`), com cache de índice `A2:B` em memória (5 min) + `batchGet` apenas das linhas encontradas (`A{row}:L{row}`).
 
@@ -82,16 +82,16 @@ Banco gerenciado no projeto **`REV`** (`sa-east-1`, PostgreSQL `17.12`), com his
 Definida em [`20261213170731_create_users_table.sql`](../supabase/migrations/20261213170731_create_users_table.sql) e endurecida por [`20261214160405_harden_users_rls.sql`](../supabase/migrations/20261214160405_harden_users_rls.sql), [`20261214161704_enable_email_otp_rls.sql`](../supabase/migrations/20261214161704_enable_email_otp_rls.sql) e [`20261215190435_add_user_allowed_modules.sql`](../supabase/migrations/20261215190435_add_user_allowed_modules.sql) (permissões por módulo `allowed_modules text[]` validadas por `private.has_module_access()`).
 
 ### Tabela `public.opportunities`
-Definida em [`20261214194330_create_opportunities_table.sql`](../supabase/migrations/20261214194330_create_opportunities_table.sql):
+Definida em [`20261214194330_create_opportunities_table.sql`](../supabase/migrations/20261214194330_create_opportunities_table.sql) e endurecida por [`20261215190435_add_user_allowed_modules.sql`](../supabase/migrations/20261215190435_add_user_allowed_modules.sql):
 - **Sem carga da base completa** (armazena apenas empresas puxadas pelo usuário) e **sem coluna de estágio/funil**.
 - **Unicidade estrita por `empresa_id_digits`** (`UNIQUE`), permitindo múltiplos IDs sob um mesmo CNPJ.
-- Snapshot das 12 colunas originais da planilha + `notes` (`<= 4000`), `owner_user_id`, `created_by_user_id`, `source_row_number`, `created_at` e `updated_at` (trigger `private.set_updated_at()`).
-- **RLS Zero-Trust:** `anon` e `PUBLIC` revogados; `authenticated` limitado a `SELECT`, `INSERT` e `UPDATE` validados por `(select private.is_registered_user())`.
+- Snapshot das 12 colunas originais + `notes` (`<= 4000`), `owner_user_id`, `created_by_user_id`, `source_row_number`, `created_at` e `updated_at` (trigger `private.set_updated_at()`).
+- **RLS Zero-Trust:** `anon` e `PUBLIC` revogados; `authenticated` limitado a `SELECT`, `INSERT` e `UPDATE` validados por `(select private.has_module_access('opportunities'))`.
 
 ### Tabelas `public.opportunity_contacts` & `public.opportunity_interactions`
-Definidas em [`20261215142920_add_opportunity_contacts_and_interactions.sql`](../supabase/migrations/20261215142920_add_opportunity_contacts_and_interactions.sql):
-- **`opportunity_contacts`**: contatos adicionais descobertos na empresa (`name`, `role`, `phone`, `email`, `created_by_user_id`) vinculados por FK `ON DELETE CASCADE` e protegidos por RLS Zero-Trust.
-- **`opportunity_interactions`**: timeline vertical append-only (`SELECT` e `INSERT` apenas para `source = 'manual'`); eventos `source = 'system'` (`imported`, `owner_changed`, `notes_updated`, `contact_added`) são gravados atomicamente por triggers `SECURITY DEFINER`.
+Definidas em [`20261215142920_add_opportunity_contacts_and_interactions.sql`](../supabase/migrations/20261215142920_add_opportunity_contacts_and_interactions.sql), ajustadas por [`20261215150705_remove_planilha_wording.sql`](../supabase/migrations/20261215150705_remove_planilha_wording.sql) e endurecidas por [`20261215190435_add_user_allowed_modules.sql`](../supabase/migrations/20261215190435_add_user_allowed_modules.sql):
+- **`opportunity_contacts`**: contatos adicionais descobertos na empresa (`name`, `role`, `phone`, `email`, `created_by_user_id`) vinculados por FK `ON DELETE CASCADE` e protegidos por `(select private.has_module_access('opportunities'))`.
+- **`opportunity_interactions`**: timeline vertical append-only (`SELECT` e `INSERT` apenas para `source = 'manual'` com `private.has_module_access('opportunities')`); eventos `source = 'system'` (`imported`, `owner_changed`, `notes_updated`, `contact_added`) são gravados atomicamente por triggers `SECURITY DEFINER` com texto neutro (`"Oportunidade importada da base de origem."`).
 
 ---
 

@@ -19,16 +19,16 @@ Aplicação web SaaS construída com estética refinada inspirada nas diretrizes
   - Acesso bloqueado por padrão até validação Zero-Trust da sessão no servidor (`/api/session`).
   - Disparo de código OTP protegido no servidor (`/api/auth/send-otp`), enviando e-mail apenas para endereços previamente cadastrados em `public.users` (com resposta neutra anti-enumeração).
 - **Topbar & Barra Lateral Minimalista (Rail Fixo `80px`, Light-only):**
-  - Topbar com wordmark **`Rev`** à esquerda e e-mail do usuário autenticado + botão **`Sair`** à direita.
-  - Topo do rail com **iniciais do usuário autenticado** em medalhão circular tonal (1 clique retorna à Home, tooltip com nome completo no hover).
-  - Rodapé limpo contendo somente o ícone de **Configurações** (engrenagem geométrica `D6` de 6 dentes com micro-rotação mecânica de `30°`/`60°`), sem retração e sem alternador de tema.
-- **Módulo `Oportunidades` (`#oportunidades` — tela padrão pós-login):**
-  - Grid responsivo de cartões (sem estágios/Kanban) traduzindo e humanizando os 12 campos da planilha corporativa (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
-  - Modal **Nova oportunidade** com consulta sob demanda na planilha por ID ou CNPJ via **Google Sheets API v4 (Service Account)** (`/api/opportunities/lookup`), trava única estritamente por `empresa_id` e suporte a múltiplos resultados por CNPJ.
-  - Slide-over Drawer lateral para editar **Responsável** e **Notas** e acionar contatos em 1 clique.
+  - Topbar exibindo o **nome do módulo ativo** à esquerda (`Oportunidades` + contador contextual, ou `Configurações`; fallback `Rev` em `#no-modules-state`) e e-mail do usuário autenticado + botão **`Sair`** à direita.
+  - Topo do rail com **iniciais do usuário autenticado** em medalhão circular tonal (1 clique retorna ao primeiro módulo permitido, tooltip com nome completo no hover).
+  - Itens do rail (`Oportunidades` e engrenagem geométrica `D6` de `Configurações`) exibidos/ocultados dinamicamente conforme as permissões (`allowed_modules`) do usuário, sem retração e sem alternador de tema.
+- **Módulo `Oportunidades` (`#oportunidades`):**
+  - Grid responsivo compacto (sem estágios/Kanban) humanizando os 12 campos da base corporativa (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
+  - Modal **Nova oportunidade** com consulta sob demanda por ID ou CNPJ via **Google Sheets API v4 (Service Account)** (`/api/opportunities/lookup`), trava única estritamente por `empresa_id` e suporte a múltiplos resultados por CNPJ.
+  - **Modal Centralizado Amplo de 3 Folhas** (`1240×780px` desktop, segmented tabs no tablet/mobile): **Folha 1** (`Dados da importação`), **Folha 2** (`Inserções & Trabalho` com **Contatos encontrados** adicionais + **Registrar interação** para `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (`Histórico` em timeline vertical cronológica) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
 - **Módulo `Configurações → Usuários`:**
   - Clicar na engrenagem abre a visão de **Usuários** conectada ao Supabase via `/api/users` (protegida por JWT + RLS).
-  - CRUD completo (listar, criar, editar e excluir) com formulário estritamente enxuto de **3 campos**: **Nome**, **Sobrenome** e **Email**, e proteção contra auto-exclusão ou exclusão do último usuário.
+  - CRUD completo (listar, criar, editar e excluir) com **Nome**, **Sobrenome**, **Email** e checkboxes de **Módulos de acesso** (`Oportunidades`, `Configurações`), coluna **Acesso** (pills) na tabela, trava visual e server-side contra auto-remoção de `Configurações`, e guardas `403` + RLS por módulo (`private.has_module_access`).
 
 ---
 
@@ -36,34 +36,42 @@ Aplicação web SaaS construída com estética refinada inspirada nas diretrizes
 
 ```text
 REV/
-├── index.html                                         # Auth Gate (Email OTP), rail 80px, Oportunidades, Usuários, Modal e Drawer
-├── styles.css                                         # Design System Apple HIG × Google Material 3 (Light-only)
+├── index.html                                         # Auth Gate (Email OTP), rail 80px, Oportunidades, Usuários, Modal de 3 folhas e #no-modules-state
+├── styles.css                                         # Design System Apple HIG × Google Material 3 (Light-only, checkboxes, pills e empty states)
 ├── css/
-│   └── opportunities.css                              # Estilos do módulo Oportunidades (cartões, modal de busca, drawer)
+│   └── opportunities.css                              # Estilos do módulo Oportunidades (cartões compactos, modal de busca, modal centralizado de 3 folhas e timeline)
 ├── js/
-│   ├── main.js                                        # Entrypoint ES Module (auth, roteamento #oportunidades / #configuracoes/usuarios)
+│   ├── main.js                                        # Entrypoint ES Module (auth, roteamento por hash e visibilidade dinâmica por allowed_modules)
 │   ├── core/                                          # auth.js, api.js, dom.js
 │   └── modules/
-│       ├── users/users.view.js                        # Submódulo Configurações → Usuários
+│       ├── users/users.view.js                        # Submódulo Configurações → Usuários (CRUD + checkboxes de módulos)
 │       └── opportunities/                             # dictionary.js, opportunities.api.js, opportunities.view.js, capture.modal.js, opportunity.drawer.js
 ├── api/
 │   ├── _lib/
-│   │   ├── auth.js                                    # Helper Zero-Trust (fast-fail JWT + GoTrue + PostgREST paralelo)
+│   │   ├── auth.js                                    # Helper Zero-Trust (fast-fail JWT + GoTrue + PostgREST paralelo + hasModuleAccess)
+│   │   ├── opportunities.js                           # Seletores PostgREST, hidratação de usuários e validadores compartilhados
 │   │   └── sheets.js                                  # Cliente nativo Google Sheets API v4 (Service Account JWT + cache A2:B)
 │   ├── auth/
 │   │   └── send-otp.js                                # Disparo de OTP restrito à allowlist public.users
 │   ├── opportunities/
+│   │   ├── [id]/
+│   │   │   ├── contacts.js                            # POST e DELETE de contatos adicionais encontrados na empresa
+│   │   │   └── interactions.js                        # POST de interações manuais na timeline vertical
+│   │   ├── [id].js                                    # GET (single-fetch PostgREST embedding) e PATCH (owner_user_id / notes)
 │   │   ├── index.js                                   # GET, POST (re-validação no Sheets + 1x por ID), PATCH
-│   │   └── lookup.js                                  # GET ?q=<id|cnpj> sob demanda na planilha
+│   │   └── lookup.js                                  # GET ?q=<id|cnpj> sob demanda na base
 │   ├── auth-config.js                                 # Configuração pública do Supabase (SWR)
 │   ├── session.js                                     # Validação de sessão (+ ?include=users)
-│   └── users.js                                       # Vercel Function CRUD /api/users + Custom Metrics
+│   └── users.js                                       # Vercel Function CRUD /api/users + guardas settings + Custom Metrics
 ├── supabase/
 │   └── migrations/
 │       ├── 20261213170731_create_users_table.sql      # Tabela inicial public.users
 │       ├── 20261214160405_harden_users_rls.sql        # Revogação de anon e RLS via schema private
 │       ├── 20261214161704_enable_email_otp_rls.sql    # Suporte a Email OTP e Google OAuth no RLS
-│       └── 20261214194330_create_opportunities_table.sql # Tabela public.opportunities (1x por empresa_id, sem estágios, RLS)
+│       ├── 20261214194330_create_opportunities_table.sql # Tabela public.opportunities (1x por empresa_id, sem estágios, RLS)
+│       ├── 20261215142920_add_opportunity_contacts_and_interactions.sql # Contatos adicionais + timeline vertical + triggers
+│       ├── 20261215150705_remove_planilha_wording.sql # Remoção do termo "planilha" no trigger e registros históricos
+│       └── 20261215190435_add_user_allowed_modules.sql # Permissões por módulo (allowed_modules) e RLS private.has_module_access()
 ├── docs/
 │   ├── ARCHITECTURE.md                                # Arquitetura, contratos de API, schema e segurança
 │   └── PROJECT_STATE.md                               # Estado vivo, evoluções, limitações e roadmap
