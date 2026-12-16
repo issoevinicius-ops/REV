@@ -65,7 +65,7 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
       modalTitle.textContent = 'Novo usuário';
       inputUserId.value = '';
       userForm.reset();
-      chkOpportunities.checked = true;
+      chkProspects.checked = true;
       chkSettings.checked = false;
       setSettingsLock(false);
     }

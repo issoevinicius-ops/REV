@@ -51,9 +51,9 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
       hasLoaded = true;
       render();
     },
-    onOpenExisting: ({ id, empresa_id_digits, opportunity }) => {
+    onOpenExisting: ({ id, empresa_id_digits, prospect }) => {
       const found =
-        opportunity ||
+        prospect ||
         opportunitiesCache.find((o) => (id && o.id === id) || (empresa_id_digits && o.empresa_id_digits === empresa_id_digits));
       if (found) {
         drawer.open(found);
