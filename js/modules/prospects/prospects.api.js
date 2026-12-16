@@ -144,5 +144,57 @@ export function createProspectsApi(apiFetch) {
       }
       return payload;
     },
+
+    async webrtcSession(deviceId) {
+      const res = await apiFetch('/api/goto/webrtc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'session', deviceId }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível iniciar a sessão WebRTC.');
+      }
+      return payload;
+    },
+
+    async webrtcCall(payload) {
+      const res = await apiFetch('/api/goto/webrtc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'call', ...payload }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Não foi possível discar a ligação WebRTC.');
+      }
+      return data;
+    },
+
+    async webrtcHangup(callId) {
+      const res = await apiFetch('/api/goto/webrtc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'hangup', callId }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível encerrar a ligação.');
+      }
+      return payload;
+    },
+
+    async webrtcLog(payload) {
+      const res = await apiFetch('/api/goto/webrtc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'log', ...payload }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Não foi possível registrar a ligação na timeline.');
+      }
+      return data;
+    },
   };
 }

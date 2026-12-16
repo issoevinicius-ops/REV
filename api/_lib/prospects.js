@@ -90,6 +90,7 @@ export function attachInteractionUsers(row, usersMap) {
 }
 
 export function parsePositiveId(raw) {
+  if (typeof raw !== 'number' && typeof raw !== 'string') return null;
   const num = Number(raw);
   if (!Number.isInteger(num) || num <= 0) return null;
   return num;

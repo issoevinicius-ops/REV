@@ -11,6 +11,7 @@ import {
   parseLogistics,
   parseStores,
 } from './dictionary.js';
+import { createCallModal } from './call.modal.js';
 
 const COPY_ICON_SVG = `
   <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -145,8 +146,9 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   let isSaving = false;
   let isSavingContact = false;
   let isSavingInteraction = false;
-  let isCalling = false;
   let drawerSessionId = 0;
+
+  const callModal = createCallModal({ api });
 
   function setStatus(text, options = false) {
     const isError = typeof options === 'boolean' ? options : Boolean(options?.error);
@@ -462,7 +464,6 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   function open(opp) {
     if (!opp) return;
     drawerSessionId += 1;
-    isCalling = false;
     activeOpportunity = opp;
     extraContactsCache = [];
     interactionsCache = [];
@@ -483,7 +484,6 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
 
   function close() {
     drawerSessionId += 1;
-    isCalling = false;
     activeRequestToken++;
     backdrop.classList.add('is-hidden');
     activeOpportunity = null;
@@ -500,6 +500,10 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   });
 
   document.addEventListener('keydown', (e) => {
+    const callBackdrop = document.getElementById('call-modal-backdrop');
+    if (callBackdrop && !callBackdrop.classList.contains('is-hidden')) {
+      return;
+    }
     if (e.key === 'Escape' && !backdrop.classList.contains('is-hidden')) {
       close();
     }
@@ -525,69 +529,43 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
 
   cancelContactBtn.addEventListener('click', () => toggleExtraContactForm(false));
 
-  async function handleCallClick(btn) {
-    if (!activeOpportunity || isCalling) return;
+  function handleCallClick(btn) {
+    if (!activeOpportunity) return;
     const phone = btn.dataset.callPhone || '';
     if (!phone) return;
 
     const sessionId = drawerSessionId;
-    const targetProspectId = activeOpportunity?.id;
+    const targetProspectId = activeOpportunity.id;
     const contactName = btn.dataset.callName || '';
-    const originalHtml = btn.innerHTML;
-    const originalTitle = btn.getAttribute('title') || '';
+    const companyName = humanizeCompanyName(activeOpportunity.empresa_nome) || '';
 
-    isCalling = true;
-    btn.classList.add('is-calling');
-    btn.disabled = true;
-    btn.setAttribute('aria-busy', 'true');
-    btn.innerHTML = '<span class="call-btn-spinner" aria-hidden="true"></span>';
-    setStatus('Ligando…');
-
-    try {
-      const result = await api.callViaGoTo({
-        prospectId: targetProspectId,
-        phone,
-        contactName,
-      });
-
-      if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetProspectId) {
-        return;
-      }
-
-      setStatus('Ramal chamado — atenda no GoTo', { success: true });
-      btn.classList.add('is-called');
-      setTimeout(() => {
-        btn.classList.remove('is-called');
-      }, 2000);
-
-      if (result?.interaction) {
-        const exists = interactionsCache.some((item) => item.id === result.interaction.id);
+    callModal.startCall({
+      prospectId: targetProspectId,
+      phone,
+      contactName,
+      companyName,
+      onInteractionLogged: (interaction) => {
+        if (
+          !interaction ||
+          sessionId !== drawerSessionId ||
+          activeOpportunity?.id !== targetProspectId
+        ) {
+          return;
+        }
+        const exists = interactionsCache.some((item) => item.id === interaction.id);
         if (!exists) {
-          interactionsCache = [result.interaction, ...interactionsCache];
+          interactionsCache = [interaction, ...interactionsCache];
           renderTimeline({ isLoading: false });
         }
-      }
-    } catch (err) {
-      if (sessionId === drawerSessionId && activeOpportunity?.id === targetProspectId) {
-        setStatus(err.message || 'Não foi possível iniciar a ligação via GoTo.', true);
-      }
-    } finally {
-      if (sessionId === drawerSessionId) {
-        isCalling = false;
-        btn.classList.remove('is-calling');
-        btn.disabled = false;
-        btn.removeAttribute('aria-busy');
-        btn.innerHTML = originalHtml;
-        if (originalTitle) btn.setAttribute('title', originalTitle);
-      }
-    }
+      },
+    });
   }
 
   // One-click call, copy & contact deletion delegation
   backdrop.addEventListener('click', async (e) => {
     const callBtn = e.target.closest('[data-call-phone]');
     if (callBtn && activeOpportunity) {
-      await handleCallClick(callBtn);
+      handleCallClick(callBtn);
       return;
     }
 

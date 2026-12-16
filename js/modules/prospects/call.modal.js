@@ -1,0 +1,634 @@
+function getOrCreateDeviceId() {
+  const storageKey = 'rev_goto_device_id';
+  try {
+    const existing = window.localStorage.getItem(storageKey);
+    if (existing) return existing;
+    const generated =
+      typeof window.crypto?.randomUUID === 'function'
+        ? window.crypto.randomUUID()
+        : `rev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(storageKey, generated);
+    return generated;
+  } catch {
+    return `rev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+function getDisplayInitials(name) {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'GT';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function formatDuration(totalSeconds) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = String(Math.floor(safe / 60)).padStart(2, '0');
+  const secs = String(safe % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
+function waitForIceGathering(pc, timeoutMs = 2000) {
+  if (!pc || pc.iceGatheringState === 'complete') {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      pc.removeEventListener('icegatheringstatechange', onStateChange);
+      clearTimeout(timerId);
+      resolve();
+    };
+    const onStateChange = () => {
+      if (pc.iceGatheringState === 'complete') {
+        finish();
+      }
+    };
+    const timerId = setTimeout(finish, timeoutMs);
+    pc.addEventListener('icegatheringstatechange', onStateChange);
+  });
+}
+
+function normalizeWsEventState(msg) {
+  if (!msg || typeof msg !== 'object') return '';
+  const type = String(msg.type || '').toLowerCase();
+  const nestedState = String(
+    msg.data?.state || msg.data?.status || msg.state || msg.status || ''
+  ).toLowerCase();
+
+  if (type === 'answered' || type === 'connected') return 'connected';
+  if (type === 'ended' || type === 'disconnected' || type === 'hangup') return 'ended';
+
+  if (type === 'update' || type === 'status') {
+    if (
+      nestedState === 'answered' ||
+      nestedState === 'connected' ||
+      nestedState === 'active' ||
+      nestedState === 'in_call'
+    ) {
+      return 'connected';
+    }
+    if (
+      nestedState === 'ended' ||
+      nestedState === 'disconnected' ||
+      nestedState === 'terminated' ||
+      nestedState === 'hungup' ||
+      nestedState === 'completed' ||
+      nestedState === 'failed'
+    ) {
+      return 'ended';
+    }
+  }
+
+  return '';
+}
+
+export function createCallModal({ api }) {
+  const backdrop = document.getElementById('call-modal-backdrop');
+  const avatarEl = document.getElementById('call-modal-avatar');
+  const contactNameEl = document.getElementById('call-modal-contact-name');
+  const phoneEl = document.getElementById('call-modal-phone');
+  const statusEl = document.getElementById('call-modal-status');
+  const errorEl = document.getElementById('call-modal-error');
+  const muteBtn = document.getElementById('call-mute-btn');
+  const hangupBtn = document.getElementById('call-hangup-btn');
+  const closeWrap = document.getElementById('call-close-wrap');
+  const closeBtn = document.getElementById('call-close-btn');
+  const remoteAudioEl = document.getElementById('call-remote-audio');
+
+  const micOnIcon = muteBtn?.querySelector('.icon-mic-on');
+  const micOffIcon = muteBtn?.querySelector('.icon-mic-off');
+  const muteLabelEl = muteBtn?.querySelector('.call-control-label');
+
+  let callSessionId = 0;
+  let activeState = null;
+  let previousFocusEl = null;
+
+  function setStatus(text, pillClass = 'is-connecting') {
+    if (!statusEl) return;
+    statusEl.setAttribute('aria-live', pillClass === 'is-active' ? 'off' : 'polite');
+    statusEl.textContent = text;
+    statusEl.className = `call-status-pill ${pillClass}`;
+  }
+
+  function showError(message) {
+    if (errorEl) {
+      errorEl.textContent = message || 'Não foi possível completar a ligação.';
+      errorEl.classList.remove('is-hidden');
+    }
+    setStatus('Falha na ligação', 'is-error');
+    if (avatarEl) avatarEl.classList.remove('is-ringing');
+    if (muteBtn) muteBtn.disabled = true;
+    if (hangupBtn) hangupBtn.disabled = true;
+    if (closeWrap) closeWrap.classList.remove('is-hidden');
+    closeBtn?.focus?.();
+  }
+
+  function clearError() {
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.classList.add('is-hidden');
+    }
+  }
+
+  function setMutedUI(muted) {
+    if (!muteBtn) return;
+    muteBtn.classList.toggle('is-muted', muted);
+    muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    if (micOnIcon) micOnIcon.classList.toggle('is-hidden', muted);
+    if (micOffIcon) micOffIcon.classList.toggle('is-hidden', !muted);
+    if (muteLabelEl) muteLabelEl.textContent = muted ? 'Silenciado' : 'Mudo';
+  }
+
+  function cleanupMediaAndTimers(state) {
+    if (!state) return;
+
+    if (state.disconnectTimer) {
+      clearTimeout(state.disconnectTimer);
+      state.disconnectTimer = null;
+    }
+
+    if (state.wsOpenTimer) {
+      clearTimeout(state.wsOpenTimer);
+      state.wsOpenTimer = null;
+    }
+
+    if (state.cancelWsOpen) {
+      state.cancelWsOpen();
+      state.cancelWsOpen = null;
+    }
+
+    if (state.pingTimer) {
+      clearInterval(state.pingTimer);
+      state.pingTimer = null;
+    }
+
+    if (state.durationTimer) {
+      clearInterval(state.durationTimer);
+      state.durationTimer = null;
+    }
+
+    if (state.ws) {
+      try {
+        state.ws.onopen = null;
+        state.ws.onmessage = null;
+        state.ws.onerror = null;
+        state.ws.onclose = null;
+        if (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING) {
+          state.ws.close();
+        }
+      } catch {
+        // ignore close errors
+      }
+      state.ws = null;
+    }
+
+    if (state.pc) {
+      try {
+        state.pc.onconnectionstatechange = null;
+        state.pc.ontrack = null;
+        state.pc.close();
+      } catch {
+        // ignore close errors
+      }
+      state.pc = null;
+    }
+
+    if (state.localStream) {
+      try {
+        state.localStream.getTracks().forEach((track) => track.stop());
+      } catch {
+        // ignore stop errors
+      }
+      state.localStream = null;
+    }
+
+    if (remoteAudioEl) {
+      remoteAudioEl.pause();
+      remoteAudioEl.srcObject = null;
+    }
+  }
+
+  function hideModal() {
+    callSessionId += 1;
+    if (activeState) {
+      cleanupMediaAndTimers(activeState);
+      activeState = null;
+    }
+    if (avatarEl) avatarEl.classList.remove('is-ringing');
+    clearError();
+    if (closeWrap) closeWrap.classList.add('is-hidden');
+    if (backdrop) backdrop.classList.add('is-hidden');
+
+    const focusTarget = previousFocusEl;
+    previousFocusEl = null;
+    if (focusTarget?.isConnected) {
+      focusTarget.focus?.();
+    }
+  }
+
+  function markConnected(state) {
+    if (!state || state.sessionId !== callSessionId || state.ended || state.connectedAt) {
+      return;
+    }
+    state.connectedAt = Date.now();
+    if (avatarEl) avatarEl.classList.remove('is-ringing');
+    setStatus('Em ligação · 00:00', 'is-active');
+
+    state.durationTimer = setInterval(() => {
+      if (state.sessionId !== callSessionId || state.ended) {
+        clearInterval(state.durationTimer);
+        state.durationTimer = null;
+        return;
+      }
+      const elapsed = Math.floor((Date.now() - state.connectedAt) / 1000);
+      setStatus(`Em ligação · ${formatDuration(elapsed)}`, 'is-active');
+    }, 1000);
+  }
+
+  async function finalizeCall(state, { outcome, skipHangup = false, keepOpenWithError = null } = {}) {
+    if (!state || state.sessionId !== callSessionId || state.ended) return;
+    state.ended = true;
+
+    const durationSeconds = state.connectedAt
+      ? Math.max(0, Math.round((Date.now() - state.connectedAt) / 1000))
+      : 0;
+
+    if (hangupBtn) hangupBtn.disabled = true;
+    if (muteBtn) muteBtn.disabled = true;
+    if (avatarEl) avatarEl.classList.remove('is-ringing');
+
+    cleanupMediaAndTimers(state);
+
+    if (!keepOpenWithError) {
+      setStatus('Encerrando…', 'is-ended');
+    }
+
+    if (!skipHangup && state.callId) {
+      try {
+        await api.webrtcHangup(state.callId);
+      } catch {
+        // Ignore hangup errors if call already terminated remotely
+      }
+    }
+
+    if (state.sessionId !== callSessionId) return;
+
+    if (state.callInitiated && state.prospectId && !state.logged) {
+      state.logged = true;
+      const finalOutcome = outcome || (state.connectedAt ? 'answered' : 'ended');
+      try {
+        const logResult = await api.webrtcLog({
+          prospectId: state.prospectId,
+          phone: state.phone,
+          contactName: state.contactName,
+          callId: state.callId,
+          durationSeconds,
+          outcome: finalOutcome,
+        });
+        if (state.sessionId === callSessionId && logResult?.interaction) {
+          state.onInteractionLogged?.(logResult.interaction);
+        }
+      } catch {
+        // Timeline logging failure should not block closing the call modal
+      }
+    }
+
+    if (state.sessionId !== callSessionId) return;
+
+    if (keepOpenWithError) {
+      showError(keepOpenWithError);
+      return;
+    }
+
+    hideModal();
+  }
+
+  function openWebSocket(channelUrl, state) {
+    return new Promise((resolve, reject) => {
+      let opened = false;
+      let settled = false;
+      let ws;
+      try {
+        ws = new WebSocket(channelUrl);
+      } catch (err) {
+        reject(err);
+        return;
+      }
+
+      state.ws = ws;
+
+      const finishOpen = () => {
+        if (settled) return;
+        settled = true;
+        if (state.wsOpenTimer) {
+          clearTimeout(state.wsOpenTimer);
+          state.wsOpenTimer = null;
+        }
+        state.cancelWsOpen = null;
+        resolve(ws);
+      };
+
+      state.cancelWsOpen = finishOpen;
+      state.wsOpenTimer = setTimeout(() => {
+        if (!opened) {
+          finishOpen();
+        }
+      }, 4000);
+
+      ws.onopen = () => {
+        opened = true;
+        if (state.wsOpenTimer) {
+          clearTimeout(state.wsOpenTimer);
+          state.wsOpenTimer = null;
+        }
+        state.cancelWsOpen = null;
+        if (state.sessionId !== callSessionId || state.ended) {
+          try {
+            ws.close();
+          } catch {
+            // ignore
+          }
+          finishOpen();
+          return;
+        }
+        state.pingTimer = setInterval(() => {
+          if (state.sessionId !== callSessionId || state.ended) {
+            clearInterval(state.pingTimer);
+            state.pingTimer = null;
+            return;
+          }
+          if (ws.readyState === WebSocket.OPEN) {
+            try {
+              ws.send(JSON.stringify({ type: 'ping' }));
+            } catch {
+              // ignore ping send errors
+            }
+          }
+        }, 25000);
+        finishOpen();
+      };
+
+      ws.onmessage = (event) => {
+        if (state.sessionId !== callSessionId || state.ended) return;
+        let msg = null;
+        try {
+          msg = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+        const eventState = normalizeWsEventState(msg);
+        if (eventState === 'connected') {
+          markConnected(state);
+        } else if (eventState === 'ended') {
+          finalizeCall(state, {
+            outcome: state.connectedAt ? 'answered' : 'no_answer',
+            skipHangup: true,
+          });
+        }
+      };
+
+      ws.onerror = () => {
+        if (!opened) {
+          finishOpen();
+        }
+      };
+
+      ws.onclose = () => {
+        if (state.wsOpenTimer) {
+          clearTimeout(state.wsOpenTimer);
+          state.wsOpenTimer = null;
+        }
+        state.cancelWsOpen = null;
+        if (state.pingTimer) {
+          clearInterval(state.pingTimer);
+          state.pingTimer = null;
+        }
+      };
+    });
+  }
+
+  async function startCall({ prospectId, phone, contactName, companyName, onInteractionLogged }) {
+    const sessionId = ++callSessionId;
+    if (activeState) {
+      cleanupMediaAndTimers(activeState);
+      activeState = null;
+    }
+
+    const displayName = (contactName || companyName || 'Contato').trim();
+    const state = {
+      sessionId,
+      prospectId,
+      phone: String(phone || '').trim(),
+      contactName: (contactName || '').trim(),
+      companyName: (companyName || '').trim(),
+      onInteractionLogged,
+      deviceId: getOrCreateDeviceId(),
+      callId: null,
+      callInitiated: false,
+      connectedAt: null,
+      ended: false,
+      logged: false,
+      muted: false,
+      localStream: null,
+      ws: null,
+      pc: null,
+      pingTimer: null,
+      durationTimer: null,
+      wsOpenTimer: null,
+      cancelWsOpen: null,
+      disconnectTimer: null,
+    };
+    activeState = state;
+
+    if (!backdrop || backdrop.classList.contains('is-hidden')) {
+      previousFocusEl = document.activeElement;
+    }
+
+    if (avatarEl) {
+      avatarEl.textContent = getDisplayInitials(displayName);
+      avatarEl.classList.remove('is-ringing');
+    }
+    if (contactNameEl) contactNameEl.textContent = displayName;
+    if (phoneEl) phoneEl.textContent = state.phone;
+    clearError();
+    if (closeWrap) closeWrap.classList.add('is-hidden');
+    setMutedUI(false);
+    if (muteBtn) muteBtn.disabled = true;
+    if (hangupBtn) hangupBtn.disabled = false;
+    setStatus('Solicitando microfone…', 'is-connecting');
+
+    if (backdrop) backdrop.classList.remove('is-hidden');
+    hangupBtn?.focus?.();
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof window.RTCPeerConnection !== 'function') {
+      state.ended = true;
+      showError('Seu navegador não oferece suporte a chamadas WebRTC (microfone ou RTCPeerConnection indisponível).');
+      return;
+    }
+
+    try {
+      const localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (sessionId !== callSessionId || state.ended) {
+        localStream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
+      state.localStream = localStream;
+      if (muteBtn) muteBtn.disabled = false;
+      setStatus('Conectando…', 'is-connecting');
+
+      const session = await api.webrtcSession(state.deviceId);
+      if (sessionId !== callSessionId || state.ended) return;
+
+      const resolvedDeviceId = session?.deviceId || state.deviceId;
+      state.deviceId = resolvedDeviceId;
+
+      if (session?.channelUrl) {
+        await openWebSocket(session.channelUrl, state);
+        if (sessionId !== callSessionId || state.ended) return;
+      }
+
+      const pc = new RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+      });
+      state.pc = pc;
+
+      localStream.getTracks().forEach((track) => {
+        pc.addTrack(track, localStream);
+      });
+
+      pc.ontrack = (event) => {
+        if (sessionId !== callSessionId || state.ended || !remoteAudioEl) return;
+        const [stream] = event.streams || [];
+        remoteAudioEl.srcObject = stream || new MediaStream([event.track]);
+        remoteAudioEl.play().catch(() => {});
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (sessionId !== callSessionId || state.ended) return;
+        const connState = pc.connectionState;
+        if (connState === 'connected') {
+          if (state.disconnectTimer) {
+            clearTimeout(state.disconnectTimer);
+            state.disconnectTimer = null;
+          }
+        } else if (connState === 'disconnected') {
+          if (!state.disconnectTimer) {
+            state.disconnectTimer = setTimeout(() => {
+              state.disconnectTimer = null;
+              if (sessionId !== callSessionId || state.ended) return;
+              if (pc.connectionState === 'disconnected') {
+                finalizeCall(state, {
+                  outcome: state.connectedAt ? 'answered' : 'failed',
+                  skipHangup: false,
+                });
+              }
+            }, 5000);
+          }
+        } else if (connState === 'failed' || connState === 'closed') {
+          if (state.disconnectTimer) {
+            clearTimeout(state.disconnectTimer);
+            state.disconnectTimer = null;
+          }
+          finalizeCall(state, {
+            outcome: state.connectedAt ? 'answered' : 'failed',
+            skipHangup: connState === 'closed',
+          });
+        }
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await waitForIceGathering(pc, 2000);
+      if (sessionId !== callSessionId || state.ended) return;
+
+      const callResult = await api.webrtcCall({
+        deviceId: resolvedDeviceId,
+        organizationId: session?.organizationId,
+        extensionNumber: session?.extensionNumber,
+        channelId: session?.channelId,
+        phone: state.phone,
+        sdp: pc.localDescription?.sdp || offer.sdp,
+      });
+
+      if (sessionId !== callSessionId || state.ended) {
+        const orphanCallId = callResult?.callId || callResult?.id;
+        if (orphanCallId) {
+          api.webrtcHangup(orphanCallId).catch(() => {});
+        }
+        return;
+      }
+
+      state.callInitiated = true;
+      state.callId = callResult?.callId || callResult?.id || null;
+
+      const answerSdp = callResult?.answerSdp || callResult?.sdp;
+      if (!answerSdp) {
+        throw new Error('Resposta SDP inválida recebida do GoTo Connect.');
+      }
+
+      await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+      if (sessionId !== callSessionId || state.ended) return;
+
+      if (!state.connectedAt) {
+        setStatus('Chamando…', 'is-connecting');
+        if (avatarEl) avatarEl.classList.add('is-ringing');
+      }
+    } catch (err) {
+      if (sessionId !== callSessionId || state.ended) return;
+      await finalizeCall(state, {
+        outcome: 'failed',
+        keepOpenWithError: err?.message || 'Não foi possível iniciar a ligação via WebRTC.',
+      });
+    }
+  }
+
+  muteBtn?.addEventListener('click', () => {
+    if (!activeState || activeState.ended || !activeState.localStream) return;
+    activeState.muted = !activeState.muted;
+    const enabled = !activeState.muted;
+    activeState.localStream.getAudioTracks().forEach((track) => {
+      track.enabled = enabled;
+    });
+    setMutedUI(activeState.muted);
+  });
+
+  hangupBtn?.addEventListener('click', () => {
+    if (!activeState || activeState.ended) return;
+    finalizeCall(activeState, {
+      outcome: activeState.connectedAt ? 'answered' : 'cancelled',
+    });
+  });
+
+  closeBtn?.addEventListener('click', () => {
+    hideModal();
+  });
+
+  backdrop?.addEventListener('click', (e) => {
+    if (e.target === backdrop && activeState?.ended) {
+      hideModal();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (
+      e.key === 'Escape' &&
+      backdrop &&
+      !backdrop.classList.contains('is-hidden') &&
+      activeState?.ended
+    ) {
+      hideModal();
+    }
+  });
+
+  return {
+    startCall,
+    close: hideModal,
+  };
+}

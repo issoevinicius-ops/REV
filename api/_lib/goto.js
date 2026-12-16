@@ -1,9 +1,14 @@
+import crypto from 'node:crypto';
+
 const GOTO_TOKEN_URL = 'https://authentication.logmeininc.com/oauth/token';
 const GOTO_LINES_URL = 'https://api.goto.com/users/v1/lines';
 const GOTO_CALLS_URL = 'https://api.goto.com/calls/v2/calls';
+const GOTO_NOTIFICATION_CHANNELS_URL = 'https://api.goto.com/notification-channel/v1/channels';
+const GOTO_WEBRTC_DEVICES_URL = 'https://webrtc.jive.com/web-calls/v1/devices';
+const GOTO_WEBRTC_CALLS_URL = 'https://webrtc.jive.com/web-calls/v1/calls';
 
 let tokenCache = null; // { accessToken, expiresAt }
-let lineCache = null; // { lineId, number, name }
+let lineCache = null; // { lineId, number, name, organizationId }
 let tokenPromise = null;
 let linePromise = null;
 
@@ -217,6 +222,7 @@ export async function resolvePrimaryLine(accessToken) {
         lineId: String(lineId),
         number: typeof selected?.number === 'string' ? selected.number : '',
         name: typeof selected?.name === 'string' ? selected.name : '',
+        organizationId: selected?.organization?.id || null,
       };
 
       return lineCache;
@@ -324,4 +330,314 @@ export async function initiateGoToCall({ phone }) {
     lineId: line.lineId,
     call,
   };
+}
+
+function createGoToError(message, status, code) {
+  const err = new Error(message);
+  err.status = status;
+  err.code = code;
+  err.isSafeMessage = true;
+  return err;
+}
+
+async function withGoToAuthRetry(operation) {
+  let accessToken = await exchangeGoToToken();
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const result = await operation(accessToken);
+      if (result && typeof result === 'object' && 'status' in result && result.status === 401) {
+        clearGoToCache();
+        if (attempt === 0) {
+          accessToken = await exchangeGoToToken();
+          continue;
+        }
+        throw createGoToError(
+          'Falha de autenticação na GoTo Connect. Verifique as credenciais.',
+          502,
+          'goto_unauthorized'
+        );
+      }
+      return result;
+    } catch (err) {
+      if (err?.status === 401) {
+        clearGoToCache();
+        if (attempt === 0) {
+          accessToken = await exchangeGoToToken();
+          continue;
+        }
+        throw createGoToError(
+          'Falha de autenticação na GoTo Connect. Verifique as credenciais.',
+          502,
+          'goto_unauthorized'
+        );
+      }
+      throw err;
+    }
+  }
+
+  throw createGoToError(
+    'Falha de autenticação na GoTo Connect. Verifique as credenciais.',
+    502,
+    'goto_unauthorized'
+  );
+}
+
+async function parseGoToFailure(res, fallbackMessage, code) {
+  const errBody = await res.json().catch(() => null);
+  const detail =
+    res.status < 500 && typeof errBody?.message === 'string' && errBody.message.trim()
+      ? errBody.message.trim()
+      : fallbackMessage;
+  return createGoToError(detail, res.status >= 500 ? 502 : res.status, code);
+}
+
+export async function createWebRtcSession({ clientDeviceId } = {}) {
+  const deviceId =
+    typeof clientDeviceId === 'string' && clientDeviceId.trim()
+      ? clientDeviceId.trim().slice(0, 128)
+      : crypto.randomUUID();
+  const nickname = `rev-webrtc-${deviceId}`;
+
+  return withGoToAuthRetry(async (accessToken) => {
+    const line = await resolvePrimaryLine(accessToken);
+    if (!line.number || !line.organizationId) {
+      throw createGoToError(
+        'Linha primária do GoTo Connect sem número ou organização configurada.',
+        422,
+        'goto_line_incomplete'
+      );
+    }
+
+    const channelRes = await fetchGoTo(
+      `${GOTO_NOTIFICATION_CHANNELS_URL}/${encodeURIComponent(nickname)}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ channelType: 'WebSockets' }),
+        signal: AbortSignal.timeout(15_000),
+      },
+      'Tempo limite excedido ao criar canal WebSocket no GoTo Connect.'
+    );
+
+    if (channelRes.status === 401) return channelRes;
+    if (!channelRes.ok) {
+      throw await parseGoToFailure(
+        channelRes,
+        'Não foi possível criar o canal de notificações WebRTC.',
+        'goto_webrtc_channel_failed'
+      );
+    }
+
+    const channelData = await channelRes.json().catch(() => null);
+    const channelId = typeof channelData?.channelId === 'string' ? channelData.channelId : '';
+    const channelUrl =
+      typeof channelData?.channelData?.channelURL === 'string'
+        ? channelData.channelData.channelURL
+        : typeof channelData?.channelData?.channelUrl === 'string'
+          ? channelData.channelData.channelUrl
+          : '';
+
+    if (!channelId || !channelUrl) {
+      throw createGoToError(
+        'Resposta inválida ao criar canal WebSocket do GoTo Connect.',
+        502,
+        'goto_webrtc_channel_invalid'
+      );
+    }
+
+    const deviceRes = await fetchGoTo(
+      GOTO_WEBRTC_DEVICES_URL,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          clientInformation: {
+            deviceId,
+            appId: 'REV',
+            appVersion: '1.0.0',
+            platform: 'INTEGRATOR',
+          },
+          callbackReference: {
+            incomingCallChannelId: channelId,
+            sessionManagementChannelId: channelId,
+          },
+        }),
+        signal: AbortSignal.timeout(15_000),
+      },
+      'Tempo limite excedido ao registrar dispositivo WebRTC no GoTo Connect.'
+    );
+
+    if (deviceRes.status === 401) return deviceRes;
+    if (!deviceRes.ok) {
+      throw await parseGoToFailure(
+        deviceRes,
+        'Não foi possível registrar o dispositivo WebRTC no GoTo Connect.',
+        'goto_webrtc_device_failed'
+      );
+    }
+
+    const extRes = await fetchGoTo(
+      `${GOTO_WEBRTC_DEVICES_URL}/${encodeURIComponent(deviceId)}/extensions`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          organizationId: line.organizationId,
+          extensions: [{ number: line.number }],
+        }),
+        signal: AbortSignal.timeout(15_000),
+      },
+      'Tempo limite excedido ao registrar extensão WebRTC no GoTo Connect.'
+    );
+
+    if (extRes.status === 401) return extRes;
+    if (!extRes.ok) {
+      throw await parseGoToFailure(
+        extRes,
+        'Não foi possível registrar a extensão WebRTC no GoTo Connect.',
+        'goto_webrtc_extension_failed'
+      );
+    }
+
+    return {
+      channelId,
+      channelUrl,
+      deviceId,
+      organizationId: line.organizationId,
+      extensionNumber: line.number,
+    };
+  });
+}
+
+export async function createWebRtcCall({
+  deviceId,
+  organizationId,
+  extensionNumber,
+  channelId,
+  phone,
+  sdp,
+}) {
+  const dialString = normalizeDialString(phone);
+  if (!dialString) {
+    throw createGoToError('Número de telefone inválido para discagem.', 400, 'invalid_phone');
+  }
+  if (typeof sdp !== 'string' || !sdp.trim()) {
+    throw createGoToError('Oferta SDP inválida para chamada WebRTC.', 400, 'invalid_sdp');
+  }
+  if (
+    typeof deviceId !== 'string' ||
+    !deviceId.trim() ||
+    typeof organizationId !== 'string' ||
+    !organizationId.trim() ||
+    typeof extensionNumber !== 'string' ||
+    !extensionNumber.trim() ||
+    typeof channelId !== 'string' ||
+    !channelId.trim()
+  ) {
+    throw createGoToError(
+      'Parâmetros de sessão WebRTC incompletos.',
+      400,
+      'invalid_webrtc_session'
+    );
+  }
+
+  return withGoToAuthRetry(async (accessToken) => {
+    const res = await fetchGoTo(
+      GOTO_WEBRTC_CALLS_URL,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          deviceId: deviceId.trim(),
+          organizationId: organizationId.trim(),
+          extensionNumber: extensionNumber.trim(),
+          dialString,
+          inCallChannelId: channelId.trim(),
+          sdp,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      },
+      'Tempo limite excedido ao iniciar a chamada WebRTC no GoTo Connect.'
+    );
+
+    if (res.status === 401) return res;
+    if (!res.ok) {
+      throw await parseGoToFailure(
+        res,
+        'Não foi possível iniciar a chamada WebRTC no GoTo Connect.',
+        'goto_webrtc_call_failed'
+      );
+    }
+
+    const data = await res.json().catch(() => null);
+    if (!data?.id || !data?.sdp) {
+      throw createGoToError(
+        'Resposta inválida da GoTo Connect ao iniciar a chamada WebRTC.',
+        502,
+        'goto_webrtc_call_invalid',
+        true
+      );
+    }
+
+    return {
+      callId: data.id,
+      answerSdp: data.sdp,
+      status: data?.status || 'CONNECTING',
+      dialString,
+    };
+  });
+}
+
+export async function hangupWebRtcCall({ callId }) {
+  if (typeof callId !== 'string' || !callId.trim()) {
+    throw createGoToError('Identificador da chamada WebRTC inválido.', 400, 'invalid_call_id');
+  }
+
+  const trimmedCallId = callId.trim();
+
+  return withGoToAuthRetry(async (accessToken) => {
+    const res = await fetchGoTo(
+      `${GOTO_WEBRTC_CALLS_URL}/${encodeURIComponent(trimmedCallId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(10_000),
+      },
+      'Tempo limite excedido ao encerrar a chamada WebRTC no GoTo Connect.'
+    );
+
+    if (res.status === 401) return res;
+    if (res.status === 404) {
+      return { ok: true };
+    }
+    if (!res.ok) {
+      throw await parseGoToFailure(
+        res,
+        'Não foi possível encerrar a chamada WebRTC no GoTo Connect.',
+        'goto_webrtc_hangup_failed'
+      );
+    }
+
+    return { ok: true };
+  });
 }

@@ -798,5 +798,49 @@
       </footer>
     </section>
   </div>
+
+  <!-- =======================================================================
+       Modal de Ligação WebRTC Embarcado (GoTo Connect)
+       ======================================================================= -->
+  <div id="call-modal-backdrop" class="call-modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="call-modal-contact-name">
+    <div id="call-modal" class="call-modal">
+      <div id="call-modal-avatar" class="call-avatar" aria-hidden="true"></div>
+      <h2 id="call-modal-contact-name" class="call-contact-name"></h2>
+      <p id="call-modal-phone" class="call-phone"></p>
+      <div id="call-modal-status" class="call-status-pill is-connecting" role="status" aria-live="polite">Conectando…</div>
+      <div id="call-modal-error" class="call-error-banner is-hidden" role="alert"></div>
+
+      <div class="call-controls">
+        <button id="call-mute-btn" class="call-control-btn is-mute" type="button" aria-pressed="false" aria-label="Silenciar microfone">
+          <span class="call-control-icon" aria-hidden="true">
+            <svg class="icon-mic-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="2.75" width="6" height="11.5" rx="3" />
+              <path d="M5.25 11.5a6.75 6.75 0 0 0 13.5 0M12 18.25v3M8.75 21.25h6.5" />
+            </svg>
+            <svg class="icon-mic-off is-hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 9v2.25a3 3 0 0 0 5.12 2.12M15 9.5V5.75a3 3 0 0 0-5.73-1.24" />
+              <path d="M5.25 11.5a6.75 6.75 0 0 0 11.2 5.06M18.75 11.5a6.72 6.72 0 0 1-.48 2.5" />
+              <path d="M12 18.25v3M8.75 21.25h6.5M3.25 3.25l17.5 17.5" />
+            </svg>
+          </span>
+          <span class="call-control-label">Mudo</span>
+        </button>
+
+        <button id="call-hangup-btn" class="call-control-btn is-hangup" type="button" aria-label="Encerrar ligação">
+          <span class="call-control-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" transform="rotate(135 12 12)" />
+            </svg>
+          </span>
+          <span class="call-control-label">Encerrar</span>
+        </button>
+      </div>
+
+      <div id="call-close-wrap" class="call-close-wrap is-hidden">
+        <button id="call-close-btn" class="btn-secondary btn-compact" type="button">Fechar</button>
+      </div>
+    </div>
+  </div>
+  <audio id="call-remote-audio" autoplay playsinline class="is-hidden"></audio>
 </body>
 </html>

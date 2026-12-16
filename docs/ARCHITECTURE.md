@@ -39,7 +39,7 @@ Arquivos principais:
 | [`js/modules/users/users.view.js`](../js/modules/users/users.view.js) | Submódulo `Configurações → Usuários` (CRUD autenticado com checkboxes de `allowed_modules`, pills de acesso e trava visual no próprio usuário). |
 | [`js/modules/companies/companies-import.view.js`](../js/modules/companies/companies-import.view.js) | Submódulo `Configurações → Base de empresas` (validação de cabeçalho, parser CSV RFC-4180 em streaming no navegador e envio em lotes de 1.000 linhas com retry e cancelamento). |
 | [`js/modules/prospect-list/prospect-list-import.view.js`](../js/modules/prospect-list/prospect-list-import.view.js) | Submódulo `Configurações → Lista de prospecção` (importação CSV em lotes com deduplicação entre lotes, substituição da fila pendente anterior e preservação do histórico já puxado). |
-| [`js/modules/prospects/`](../js/modules/prospects/) | `dictionary.js` (humanização dos 12 campos da base + deduplicação de contatos), `prospects.api.js`, `prospects.view.js` (grid compacto sem estágios + botão **Buscar próximo** atômico da fila), `capture.modal.js` (busca por ID/CNPJ com múltiplos resultados) e `prospect.drawer.js` (Modal Centralizado de 3 Folhas: importação, contatos adicionais + registrar interação com `Nota`, timeline vertical e responsável no rodapé). |
+| [`js/modules/prospects/`](../js/modules/prospects/) | `dictionary.js` (humanização dos 12 campos da base + deduplicação de contatos), `prospects.api.js`, `prospects.view.js` (grid compacto sem estágios + botão **Buscar próximo** atômico da fila), `capture.modal.js` (busca por ID/CNPJ com múltiplos resultados), `call.modal.js` (discador WebRTC embarcado com `RTCPeerConnection`, WebSocket GoTo, Mudo, Encerrar e cronômetro) e `prospect.drawer.js` (Modal Centralizado de 3 Folhas). |
 
 ---
 
@@ -64,13 +64,14 @@ Todos os endpoints executam em **Node.js Web Fetch Handler** na região `gru1` (
 | [`api/prospects/[id]/contacts.js`](../api/prospects/%5Bid%5D/contacts.js) | `POST/DELETE` | `Bearer <JWT>` + `prospects` | Cadastra e remove contatos adicionais encontrados na empresa (dispara evento `contact_added` via trigger). |
 | [`api/prospects/[id]/interactions.js`](../api/prospects/%5Bid%5D/interactions.js) | `POST` | `Bearer <JWT>` + `prospects` | Registra interações manuais (`whatsapp`, `call`, `email`, `meeting`, `note`) na timeline vertical. |
 | [`api/goto/call.js`](../api/goto/call.js) | `POST` | `Bearer <JWT>` + `prospects` | Normaliza telefone E.164, dispara chamada Click-to-Call na GoTo (`calls/v2/calls`) e registra evento `call` na timeline. |
+| [`api/goto/webrtc.js`](../api/goto/webrtc.js) | `POST` | `Bearer <JWT>` + `prospects` | Sinalização WebRTC server-side (`session`, `call`, `hangup`, `log`) mantendo `GOTO_*` e `access_token` isolados do navegador. |
 
 ### Helpers Compartilhados
 - [`api/_lib/auth.js`](../api/_lib/auth.js): fast-fail local de JWT + `Promise.all` em GoTrue (`/auth/v1/user`) e PostgREST (`/rest/v1/users`) com checagem estrita de sessão, allowlist e `hasModuleAccess()`.
 - [`api/_lib/catalog.js`](../api/_lib/catalog.js): lookup exato por ID/CNPJ (`LIMIT 25`), estatísticas (`HEAD count=exact`) e upsert idempotente em lote em `public.company_catalog` usando `SUPABASE_SECRET_KEY` exclusivamente no servidor após verificação de JWT + permissão de módulo.
 - [`api/_lib/prospect-queue.js`](../api/_lib/prospect-queue.js): estatísticas da fila, substituição da fila pendente + inserção em lote e execução da RPC atômica `claim_next_prospect`.
 - [`api/_lib/prospects.js`](../api/_lib/prospects.js): seletores PostgREST, hidratação em memória de usuários e validadores compartilhados pelos endpoints `/api/prospects/*`.
-- [`api/_lib/goto.js`](../api/_lib/goto.js): cliente GoTo Connect server-side (troca de PAT com single-flight cache, descoberta do `lineId` primário, normalização E.164 e disparo `calls/v2/calls` com retry em `401`).
+- [`api/_lib/goto.js`](../api/_lib/goto.js): cliente GoTo Connect server-side (troca de PAT com single-flight cache, descoberta do `lineId`/`organizationId` primário, Click-to-Call e sessões/chamadas WebRTC com retry em `401`).
 
 ### Telemetria (Vercel Custom Metrics)
 Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../package.json)):
@@ -85,6 +86,7 @@ Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../pa
 - `prospects.lookup` / `prospects.lookup_duration_ms`
 - `prospects.operations` / `prospects.duration_ms`
 - `goto.call` / `goto.call_duration_ms`
+- `goto.webrtc` / `goto.webrtc_duration_ms`
 
 ---
 
