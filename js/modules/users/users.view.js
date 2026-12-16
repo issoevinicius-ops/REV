@@ -83,7 +83,7 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
     const modules = Array.isArray(allowedModules) ? allowedModules : [];
     const pills = [];
     if (modules.includes('prospects')) {
-      pills.push('<span class="module-pill">Prospecções</span>');
+      pills.push('<span class="module-pill">Prospecção</span>');
     }
     if (modules.includes('settings')) {
       pills.push('<span class="module-pill">Configurações</span>');

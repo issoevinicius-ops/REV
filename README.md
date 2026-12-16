@@ -19,16 +19,16 @@ Aplicação web SaaS construída com estética refinada inspirada nas diretrizes
   - Acesso bloqueado por padrão até validação Zero-Trust da sessão no servidor (`/api/session`).
   - Disparo de código OTP protegido no servidor (`/api/auth/send-otp`), enviando e-mail apenas para endereços previamente cadastrados em `public.users` (com resposta neutra anti-enumeração).
 - **Topbar & Barra Lateral Minimalista (Rail Fixo `80px`, Light-only):**
-  - Topbar exibindo o **nome do módulo ativo** à esquerda (`Prospecções` + contador contextual, ou `Configurações`; fallback `Rev` em `#no-modules-state`) e e-mail do usuário autenticado + botão **`Sair`** à direita.
+  - Topbar exibindo o **nome do módulo ativo** à esquerda (`Prospecção` + contador contextual, ou `Configurações`; fallback `Rev` em `#no-modules-state`) e e-mail do usuário autenticado + botão **`Sair`** à direita.
   - Topo do rail com **iniciais do usuário autenticado** em medalhão circular tonal (1 clique retorna ao primeiro módulo permitido, tooltip com nome completo no hover).
-  - Itens do rail (`Prospecções` e engrenagem geométrica `D6` de `Configurações`) exibidos/ocultados dinamicamente conforme as permissões (`allowed_modules`) do usuário, sem retração e sem alternador de tema.
-- **Módulo `Prospecções` (`#prospeccoes`):**
+  - Itens do rail (`Prospecção` e engrenagem geométrica `D6` de `Configurações`) exibidos/ocultados dinamicamente conforme as permissões (`allowed_modules`) do usuário, sem retração e sem alternador de tema.
+- **Módulo `Prospecção` (`#prospeccao`):**
   - Grid responsivo compacto (sem estágios/Kanban) humanizando os 12 campos da base corporativa (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
   - Modal **Nova prospecção** com consulta instantânea por ID ou CNPJ na tabela `public.company_catalog` no Supabase (`/api/prospects/lookup`), trava única estritamente por `empresa_id` e suporte a múltiplos resultados por CNPJ.
   - **Modal Centralizado Amplo de 3 Folhas** (`1240×780px` desktop, segmented tabs no tablet/mobile): **Folha 1** (`Dados da importação`), **Folha 2** (`Inserções & Trabalho` com **Contatos encontrados** adicionais + **Registrar interação** para `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (`Histórico` em timeline vertical cronológica) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
 - **Módulo `Configurações → Usuários` & `Base de empresas`:**
   - Clicar na engrenagem abre a visão de **Usuários** conectada ao Supabase via `/api/users` (protegida por JWT + RLS).
-  - CRUD completo (listar, criar, editar e excluir) com **Nome**, **Sobrenome**, **Email** e checkboxes de **Módulos de acesso** (`Prospecções`, `Configurações`), coluna **Acesso** (pills) na tabela, trava visual e server-side contra auto-remoção de `Configurações`, e guardas `403` + RLS por módulo (`private.has_module_access`).
+  - CRUD completo (listar, criar, editar e excluir) com **Nome**, **Sobrenome**, **Email** e checkboxes de **Módulos de acesso** (`Prospecção`, `Configurações`), coluna **Acesso** (pills) na tabela, trava visual e server-side contra auto-remoção de `Configurações`, e guardas `403` + RLS por módulo (`private.has_module_access`).
   - Subaba **`Base de empresas`** (`#configuracoes/base`) para administradores com permissão `Configurações`: upload de CSV com validação de cabeçalho no navegador e envio em lotes de até 1.000 linhas (`/api/catalog/import` + `/api/catalog/stats`) para upsert idempotente em `public.company_catalog`.
 
 ---
@@ -37,10 +37,10 @@ Aplicação web SaaS construída com estética refinada inspirada nas diretrizes
 
 ```text
 REV/
-├── index.html                                         # Auth Gate (Email OTP), rail 80px, Prospecções, Usuários, Base de empresas, Modal de 3 folhas e #no-modules-state
+├── index.html                                         # Auth Gate (Email OTP), rail 80px, Prospecção, Usuários, Base de empresas, Modal de 3 folhas e #no-modules-state
 ├── styles.css                                         # Design System Apple HIG × Google Material 3 (Light-only, checkboxes, pills, CSV dropzone e empty states)
 ├── css/
-│   └── prospects.css                                  # Estilos do módulo Prospecções (cartões compactos, modal de busca, modal centralizado de 3 folhas e timeline)
+│   └── prospects.css                                  # Estilos do módulo Prospecção (cartões compactos, modal de busca, modal centralizado de 3 folhas e timeline)
 ├── js/
 │   ├── main.js                                        # Entrypoint ES Module (auth, roteamento por hash e visibilidade dinâmica por allowed_modules)
 │   ├── core/                                          # auth.js, api.js, dom.js

@@ -181,9 +181,7 @@ export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
         <div class="opp-empty-state">
           <div class="opp-empty-icon" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="7.5" width="18" height="13" rx="2.5" />
-              <path d="M8.5 7.5V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2" />
-              <path d="M3 12.5c2.8 1.1 5.8 1.65 9 1.65s6.2-.55 9-1.65" />
+              <path d="M5.25 3.25h2.55a1.75 1.75 0 0 1 1.66 1.2l.84 2.52a1.75 1.75 0 0 1-.4 1.78l-1.4 1.45a12.5 12.5 0 0 0 5.3 5.3l1.45-1.4a1.75 1.75 0 0 1 1.78-.4l2.52.84a1.75 1.75 0 0 1 1.2 1.66v2.55a2 2 0 0 1-2 2A15.5 15.5 0 0 1 3.25 5.25a2 2 0 0 1 2-2Z" />
             </svg>
           </div>
           <h2 class="opp-empty-title">Nenhuma prospecção ainda</h2>

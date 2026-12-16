@@ -34,7 +34,7 @@ export default {
       if (!hasModuleAccess(auth.currentUser, 'prospects')) {
         metric('prospects.operations', 1, { operation, outcome: 'forbidden' });
         return Response.json(
-          { error: 'Você não tem permissão para acessar o módulo Prospecções.' },
+          { error: 'Você não tem permissão para acessar o módulo Prospecção.' },
           { status: 403, headers: NO_STORE }
         );
       }
@@ -184,7 +184,7 @@ export default {
             metric('prospects.operations', 1, { operation, outcome: 'conflict' });
             return Response.json(
               {
-                error: 'Esta empresa já foi puxada para Prospecções.',
+                error: 'Esta empresa já foi puxada para Prospecção.',
                 prospect_id: existing?.id || null,
                 prospect: existing,
               },

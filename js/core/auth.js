@@ -153,7 +153,7 @@ export function createAuthController({ onAuthenticated, onSignedOut }) {
 
     if (fullName) {
       topInitialsTooltip.textContent = fullName;
-      userInitialsTopBtn.setAttribute('aria-label', `${fullName} — Ir para Prospecções`);
+      userInitialsTopBtn.setAttribute('aria-label', `${fullName} — Ir para Prospecção`);
     }
   }
 

@@ -32,9 +32,9 @@ Arquivos principais:
 
 | Arquivo | Responsabilidade |
 |---|---|
-| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + e-mail/Sair), módulo **Prospecções**, módulo `Configurações → Usuários` + `Base de empresas`, `#no-modules-state`, modal de captura 1× e **Modal Centralizado de 3 Folhas**. |
-| [`styles.css`](../styles.css) + [`css/prospects.css`](../css/prospects.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, checkboxes/pills de módulos, dropzone/progresso CSV, grid compacto de cartões de Prospecções, modal de lookup, Modal Centralizado de 3 Folhas e timeline vertical). |
-| [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, visibilidade do rail por `allowed_modules`, roteamento por hash (`#prospeccoes`, `#configuracoes/usuarios`, `#configuracoes/base` e fallback `#no-modules-state`) e módulos. |
+| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + e-mail/Sair), módulo **Prospecção**, módulo `Configurações → Usuários` + `Base de empresas`, `#no-modules-state`, modal de captura 1× e **Modal Centralizado de 3 Folhas**. |
+| [`styles.css`](../styles.css) + [`css/prospects.css`](../css/prospects.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, checkboxes/pills de módulos, dropzone/progresso CSV, grid compacto de cartões de Prospecção, modal de lookup, Modal Centralizado de 3 Folhas e timeline vertical). |
+| [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, visibilidade do rail por `allowed_modules`, roteamento por hash (`#prospeccao`, `#configuracoes/usuarios`, `#configuracoes/base` e fallback `#no-modules-state`) e módulos. |
 | [`js/core/`](../js/core/) | `auth.js` (Auth Gate + SWR config), `api.js` (`apiFetch` com Bearer JWT) e `dom.js` (`escapeHtml`, `getInitials`, `copyToClipboard`). |
 | [`js/modules/users/users.view.js`](../js/modules/users/users.view.js) | Submódulo `Configurações → Usuários` (CRUD autenticado com checkboxes de `allowed_modules`, pills de acesso e trava visual no próprio usuário). |
 | [`js/modules/companies/companies-import.view.js`](../js/modules/companies/companies-import.view.js) | Submódulo `Configurações → Base de empresas` (validação de cabeçalho, parser CSV RFC-4180 em streaming no navegador e envio em lotes de 1.000 linhas com retry e cancelamento). |

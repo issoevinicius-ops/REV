@@ -56,7 +56,9 @@ function resolveRequestedRoute() {
     return { route: 'settings', settingsTab: 'users' };
   }
   if (
-    (window.location.hash === '#prospeccoes' || window.location.hash === '#oportunidades') &&
+    (window.location.hash === '#prospeccao' ||
+      window.location.hash === '#prospeccoes' ||
+      window.location.hash === '#oportunidades') &&
     hasAccess('prospects')
   ) {
     return { route: 'prospects', settingsTab: 'users' };
@@ -121,7 +123,7 @@ function setActiveRoute(requested, requestedSettingsTab = 'users') {
     topbarModuleTitleEl.textContent = isSettings
       ? 'Configurações'
       : isProspects
-        ? 'Prospecções'
+        ? 'Prospecção'
         : 'Rev';
   }
   if (oppCountBadgeEl) {
@@ -131,8 +133,8 @@ function setActiveRoute(requested, requestedSettingsTab = 'users') {
   if (isSettings) {
     setSettingsTab(resolved.settingsTab || 'users');
   } else if (isProspects) {
-    if (window.location.hash !== '#prospeccoes') {
-      history.replaceState(null, '', '#prospeccoes');
+    if (window.location.hash !== '#prospeccao') {
+      history.replaceState(null, '', '#prospeccao');
     }
     prospectsModule.ensureLoaded();
   } else if (window.location.hash) {

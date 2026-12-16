@@ -8,12 +8,12 @@
 
 ## 1. Resumo Executivo (Onde Estamos)
 
-A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth Gate (Email OTP + Allowlist), o controle de acesso por módulo (`allowed_modules`), a base própria de empresas no Supabase (`public.company_catalog` com `186.308` empresas importadas via CSV), o módulo **`Prospecções`** (com modal centralizado de 3 folhas e timeline vertical) e o módulo **`Configurações`** (`Usuários` + `Base de empresas`) estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
+A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth Gate (Email OTP + Allowlist), o controle de acesso por módulo (`allowed_modules`), a base própria de empresas no Supabase (`public.company_catalog` com `186.308` empresas importadas via CSV), o módulo **`Prospecção`** (com modal centralizado de 3 folhas e timeline vertical) e o módulo **`Configurações`** (`Usuários` + `Base de empresas`) estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
 
 | Camada | Recurso | Região / Stack | Status |
 |---|---|---|---|
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
-| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_3MapNAC2hrpbqyhnEFomgTNWpkBP` · produção ativa) |
+| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_GxGMVgXQwLhfwD7bGTmGNUAQkk29` · produção ativa) |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
 | **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 5 tabelas (`public.users`, `public.company_catalog`, `public.prospects`, `public.prospect_contacts`, `public.prospect_interactions`) |
 | **Integração Env** | Variáveis Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`) | `production`, `preview`, `development` | **Configuradas na Vercel (encrypted) e Validadas** |
@@ -77,25 +77,25 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
     - Adicionada a subaba **`Configurações → Base de empresas`** (`#configuracoes/base`) com parser CSV RFC-4180 em streaming no navegador (UTF-8 / Windows-1252).
 16. **Remoção Completa da Integração Google Sheets (`6edcc2f`, 2026-12-16):**
     - Removido `api/_lib/sheets.js` e variáveis `GOOGLE_*` de `.env.example`; auditoria de segurança pós-limpeza aprovada.
-17. **Renomeação Completa `Oportunidades → Prospecções` (2026-12-16):**
+17. **Renomeação para `Prospecção` + Ícone de Telefone (`e126329` / atual, 2026-12-16):**
     - Aplicada migration `20261216165301_rename_opportunities_to_prospects` renomeando `public.opportunities` → `public.prospects`, `opportunity_contacts` → `prospect_contacts`, `opportunity_interactions` → `prospect_interactions`, chave de módulo `'opportunities'` → `'prospects'`, triggers e policies RLS (`0` alertas de segurança).
-    - Renomeadas rotas `/api/prospects/*`, módulo frontend `js/modules/prospects/*`, `css/prospects.css`, hash `#prospeccoes` (com alias de compatibilidade `#oportunidades`), labels da UI e toda a documentação.
+    - Renomeadas rotas `/api/prospects/*`, módulo frontend `js/modules/prospects/*`, `css/prospects.css`, rótulo **`Prospecção`**, ícone de telefone Apple HIG × Material 3 no rail/empty state, hash `#prospeccao` (com aliases `#prospeccoes` e `#oportunidades`) e toda a documentação.
 
 ---
 
 ## 3. O que Está Ativo e Funcionando
 
-- **Auth Gate (Email OTP + Allowlist):** acesso bloqueado por padrão; após autenticar, `resolveDefaultRoute()` redireciona automaticamente para o primeiro módulo liberado em `allowed_modules` (`#prospeccoes` → `#configuracoes/usuarios` → `#no-modules-state`).
+- **Auth Gate (Email OTP + Allowlist):** acesso bloqueado por padrão; após autenticar, `resolveDefaultRoute()` redireciona automaticamente para o primeiro módulo liberado em `allowed_modules` (`#prospeccao` → `#configuracoes/usuarios` → `#no-modules-state`).
 - **Topbar & Rail Lateral (`80px`, Light-only):**
-  - Topbar: exibe o **nome do módulo ativo** à esquerda (`Prospecções` + contador contextual, ou `Configurações`; fallback `Rev` em `#no-modules-state`) e e-mail + `Sair` à direita.
+  - Topbar: exibe o **nome do módulo ativo** à esquerda (`Prospecção` + contador contextual, ou `Configurações`; fallback `Rev` em `#no-modules-state`) e e-mail + `Sair` à direita.
   - Rail topo: medalhão circular com iniciais do usuário autenticado (clique retorna ao primeiro módulo permitido).
-  - Rail módulos/rodapé: ícones de **Prospecções** e engrenagem `D6` de **Configurações** (`#configuracoes/usuarios`) exibidos dinamicamente conforme `allowed_modules`.
-- **Módulo `Prospecções` (`#prospeccoes`):**
+  - Rail módulos/rodapé: ícone de telefone (**Prospecção**) e engrenagem `D6` (**Configurações**, `#configuracoes/usuarios`) exibidos dinamicamente conforme `allowed_modules`.
+- **Módulo `Prospecção` (`#prospeccao`):**
   - Grid responsivo compacto (`minmax(264px, 1fr)`, até 2 chips + `+N`) humanizando os 12 campos da base corporativa (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
   - Modal **Nova prospecção** (busca exata por ID ou CNPJ em `public.company_catalog` no Supabase, trava 1× por `empresa_id`, suporte a múltiplos resultados por CNPJ).
   - **Modal Centralizado Amplo de 3 Folhas:** **Folha 1** (`Dados da importação`), **Folha 2** (`Inserções & Trabalho` com **Contatos encontrados** adicionais e **Registrar interação** para `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (`Histórico` em timeline vertical) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
 - **Submódulo `Configurações → Usuários` & `Base de empresas` (`#configuracoes/usuarios` · `#configuracoes/base`):**
-  - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS por módulo, com checkboxes de **Módulos de acesso** (`Prospecções`, `Configurações`), coluna **Acesso** e trava anti-auto-remoção de `Configurações`.
+  - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS por módulo, com checkboxes de **Módulos de acesso** (`Prospecção`, `Configurações`), coluna **Acesso** e trava anti-auto-remoção de `Configurações`.
   - Importação de base CSV em lotes (`186.308` empresas carregadas em `public.company_catalog`), com validação no navegador e barra de progresso.
 
 ---

@@ -29,7 +29,7 @@ export default {
       if (!hasModuleAccess(auth.currentUser, 'prospects')) {
         metric('prospects.lookup', 1, { outcome: 'forbidden' });
         return Response.json(
-          { error: 'Você não tem permissão para acessar o módulo Prospecções.' },
+          { error: 'Você não tem permissão para acessar o módulo Prospecção.' },
           { status: 403, headers: NO_STORE }
         );
       }

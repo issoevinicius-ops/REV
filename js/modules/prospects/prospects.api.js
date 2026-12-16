@@ -34,7 +34,7 @@ export function createProspectsApi(apiFetch) {
       const payload = await res.json().catch(() => ({}));
 
       if (res.status === 409) {
-        const err = new Error(payload.error || 'Esta empresa já foi puxada para Prospecções.');
+        const err = new Error(payload.error || 'Esta empresa já foi puxada para Prospecção.');
         err.status = 409;
         err.prospect = payload.prospect || null;
         err.prospect_id = payload.prospect_id || null;
