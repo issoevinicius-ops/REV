@@ -1240,3 +1240,196 @@ button {
   line-height: 1.5;
   color: var(--ink-secondary);
 }
+
+/* ==========================================================================
+   Configurações -> Base de Empresas (CSV Chunked Import)
+   ========================================================================== */
+
+.companies-meta-note {
+  font-size: 12.5px;
+  color: var(--ink-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.companies-import-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.csv-dropzone {
+  border: 1.5px dashed var(--border-input);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-subtle);
+  padding: 30px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.csv-dropzone:hover,
+.csv-dropzone.is-dragover {
+  border-color: var(--accent-bg);
+  background: var(--tonal-active-bg);
+}
+
+.csv-dropzone:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.csv-dropzone-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  color: var(--tonal-active-icon);
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+}
+
+.csv-dropzone-title {
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--ink-primary);
+}
+
+.csv-dropzone-desc {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  max-width: 48ch;
+  line-height: 1.45;
+}
+
+.csv-dropzone-desc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg-pill);
+}
+
+.csv-state-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.csv-file-summary,
+.csv-progress-header,
+.csv-progress-footer,
+.csv-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.csv-file-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.csv-file-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.csv-file-stats,
+.csv-batch-detail {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.csv-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.csv-progress-label {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--ink-primary);
+}
+
+.csv-progress-counter {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--tonal-active-icon);
+  font-variant-numeric: tabular-nums;
+}
+
+.csv-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-pill);
+  overflow: hidden;
+}
+
+.csv-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  transition: width 180ms var(--ease-spring);
+}
+
+.csv-result-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.csv-result-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.csv-metric-pill {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.csv-metric-value {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+
+.csv-metric-pill.is-created .csv-metric-value {
+  color: var(--dot-emerald);
+}
+
+.csv-metric-pill.is-updated .csv-metric-value {
+  color: var(--tonal-active-icon);
+}
+
+.csv-metric-label {
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+

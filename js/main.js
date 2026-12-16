@@ -2,6 +2,7 @@ import { createApiClient } from './core/api.js';
 import { createAuthController } from './core/auth.js';
 import { createUsersModule } from './modules/users/users.view.js';
 import { createOpportunitiesModule } from './modules/opportunities/opportunities.view.js';
+import { createCompaniesImportModule } from './modules/companies/companies-import.view.js';
 
 const userInitialsTopBtn = document.getElementById('user-initials-top');
 const navOpportunitiesBtn = document.getElementById('nav-opportunities');
@@ -13,9 +14,16 @@ const noModulesStateEl = document.getElementById('no-modules-state');
 const topbarModuleTitleEl = document.getElementById('topbar-module-title');
 const oppCountBadgeEl = document.getElementById('opp-count-badge');
 
+const tabUsersBtn = document.getElementById('tab-users');
+const tabCompaniesBtn = document.getElementById('tab-companies');
+const panelUsersEl = document.getElementById('settings-panel-users');
+const panelCompaniesEl = document.getElementById('settings-panel-companies');
+
 let auth = null;
 let usersModule = null;
 let opportunitiesModule = null;
+let companiesImportModule = null;
+let activeSettingsTab = 'users';
 
 function getAllowedModules() {
   const currentUser = auth?.getCurrentUser();
@@ -41,19 +49,51 @@ function resolveDefaultRoute() {
 }
 
 function resolveRequestedRoute() {
+  if (window.location.hash === '#configuracoes/base' && hasAccess('settings')) {
+    return { route: 'settings', settingsTab: 'companies' };
+  }
   if (window.location.hash === '#configuracoes/usuarios' && hasAccess('settings')) {
-    return 'settings';
+    return { route: 'settings', settingsTab: 'users' };
   }
   if (window.location.hash === '#oportunidades' && hasAccess('opportunities')) {
-    return 'opportunities';
+    return { route: 'opportunities', settingsTab: 'users' };
   }
-  return resolveDefaultRoute();
+  return { route: resolveDefaultRoute(), settingsTab: 'users' };
 }
 
-function setActiveRoute(requestedRoute) {
+function setSettingsTab(tabName) {
+  activeSettingsTab = tabName === 'companies' ? 'companies' : 'users';
+  const isCompanies = activeSettingsTab === 'companies';
+
+  tabUsersBtn?.classList.toggle('is-active', !isCompanies);
+  tabUsersBtn?.setAttribute('aria-selected', !isCompanies ? 'true' : 'false');
+  tabCompaniesBtn?.classList.toggle('is-active', isCompanies);
+  tabCompaniesBtn?.setAttribute('aria-selected', isCompanies ? 'true' : 'false');
+
+  panelUsersEl?.classList.toggle('is-hidden', isCompanies);
+  panelCompaniesEl?.classList.toggle('is-hidden', !isCompanies);
+
+  const targetHash = isCompanies ? '#configuracoes/base' : '#configuracoes/usuarios';
+  if (window.location.hash !== targetHash) {
+    history.replaceState(null, '', targetHash);
+  }
+
+  if (isCompanies) {
+    companiesImportModule?.ensureLoaded();
+  } else {
+    usersModule?.ensureLoaded();
+  }
+}
+
+function setActiveRoute(requested, requestedSettingsTab = 'users') {
   syncRailVisibility();
 
-  let route = requestedRoute;
+  const resolved =
+    typeof requested === 'object' && requested !== null
+      ? requested
+      : { route: requested, settingsTab: requestedSettingsTab };
+
+  let route = resolved.route;
   if (route === 'settings' && !hasAccess('settings')) {
     route = resolveDefaultRoute();
   } else if (route === 'opportunities' && !hasAccess('opportunities')) {
@@ -86,10 +126,7 @@ function setActiveRoute(requestedRoute) {
   }
 
   if (isSettings) {
-    if (window.location.hash !== '#configuracoes/usuarios') {
-      history.replaceState(null, '', '#configuracoes/usuarios');
-    }
-    usersModule.ensureLoaded();
+    setSettingsTab(resolved.settingsTab || 'users');
   } else if (isOpportunities) {
     if (window.location.hash !== '#oportunidades') {
       history.replaceState(null, '', '#oportunidades');
@@ -110,6 +147,7 @@ auth = createAuthController({
   onSignedOut: () => {
     usersModule?.reset();
     opportunitiesModule?.reset();
+    companiesImportModule?.reset();
   },
 });
 
@@ -134,9 +172,15 @@ opportunitiesModule = createOpportunitiesModule({
   onUsersHydrated: (users) => usersModule.hydrate(users),
 });
 
+companiesImportModule = createCompaniesImportModule({
+  apiFetch,
+});
+
 navOpportunitiesBtn.addEventListener('click', () => setActiveRoute('opportunities'));
 userInitialsTopBtn.addEventListener('click', () => setActiveRoute(resolveDefaultRoute()));
-settingsGearBtn.addEventListener('click', () => setActiveRoute('settings'));
+settingsGearBtn.addEventListener('click', () => setActiveRoute('settings', 'users'));
+tabUsersBtn?.addEventListener('click', () => setSettingsTab('users'));
+tabCompaniesBtn?.addEventListener('click', () => setSettingsTab('companies'));
 
 window.addEventListener('hashchange', () => {
   if (!auth.getAccessToken()) return;

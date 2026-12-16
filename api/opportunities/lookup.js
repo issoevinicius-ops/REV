@@ -1,6 +1,6 @@
 import { metric } from '@vercel/functions';
 import { authenticateRequest, buildUserHeaders, hasModuleAccess } from '../_lib/auth.js';
-import { lookupCompaniesInSheets, onlyDigits } from '../_lib/sheets.js';
+import { lookupCompaniesInCatalog, onlyDigits } from '../_lib/catalog.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -54,7 +54,11 @@ export default {
             ? 'cnpj'
             : 'id';
 
-      const lookup = await lookupCompaniesInSheets({ mode, query: digits });
+      const lookup = await lookupCompaniesInCatalog({
+        supabaseUrl: auth.supabaseUrl,
+        mode,
+        query: digits,
+      });
       if (!lookup.ok) {
         metric('opportunities.lookup', 1, { outcome: lookup.outcome });
         return Response.json(

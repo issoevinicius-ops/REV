@@ -1,6 +1,6 @@
 import { metric } from '@vercel/functions';
 import { authenticateRequest, buildUserHeaders, hasModuleAccess } from '../_lib/auth.js';
-import { lookupCompaniesInSheets, onlyDigits } from '../_lib/sheets.js';
+import { lookupCompaniesInCatalog, onlyDigits } from '../_lib/catalog.js';
 import {
   attachUsers,
   buildUsersMap,
@@ -101,8 +101,12 @@ export default {
           );
         }
 
-        // Server-side authoritative re-lookup from Sheets (never trust client-submitted company fields)
-        const lookup = await lookupCompaniesInSheets({ mode: 'id', query: empresaIdDigits });
+        // Server-side authoritative re-lookup from Supabase company_catalog (never trust client-submitted company fields)
+        const lookup = await lookupCompaniesInCatalog({
+          supabaseUrl,
+          mode: 'id',
+          query: empresaIdDigits,
+        });
         if (!lookup.ok) {
           metric('opportunities.operations', 1, { operation, outcome: lookup.outcome });
           return Response.json(

@@ -8,15 +8,15 @@
 
 ## 1. Resumo Executivo (Onde Estamos)
 
-A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth Gate (Email OTP + Allowlist), o controle de acesso por módulo (`allowed_modules`), o módulo **`Oportunidades`** (conectado sob demanda ao Google Sheets via API v4 + Service Account, com modal centralizado de 3 folhas e timeline vertical) e o módulo **`Configurações → Usuários`** estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
+A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth Gate (Email OTP + Allowlist), o controle de acesso por módulo (`allowed_modules`), a base própria de empresas no Supabase (`public.company_catalog` com lookup indexado e importação CSV em lotes), o módulo **`Oportunidades`** (com modal centralizado de 3 folhas e timeline vertical) e o módulo **`Configurações`** (`Usuários` + `Base de empresas`) estão construídos, integrados ao **Supabase** e publicados em produção na **Vercel**.
 
 | Camada | Recurso | Região / Stack | Status |
 |---|---|---|---|
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
-| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_GZMRXwQZULVUDyJbHkfWWZYZxB2L` · produção ativa com permissões por módulo) |
+| **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** (`dpl_AQQFcYHAAnY3ngUpKUUqL3fomck2` · produção ativa) |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
-| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 4 tabelas (`public.users`, `public.opportunities`, `public.opportunity_contacts`, `public.opportunity_interactions`) |
-| **Integração Env** | Variáveis Supabase + Google Sheets API v4 (`GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`) | `production`, `preview`, `development` | **Configuradas na Vercel (encrypted) e Validadas** |
+| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 5 tabelas (`public.users`, `public.company_catalog`, `public.opportunities`, `public.opportunity_contacts`, `public.opportunity_interactions`) |
+| **Integração Env** | Variáveis Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`) | `production`, `preview`, `development` | **Configuradas na Vercel (encrypted) e Validadas** |
 
 ---
 
@@ -71,6 +71,10 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
     - Aplicada migration `20261215190435_add_user_allowed_modules` adicionando `allowed_modules text[]` em `public.users` (com backfill completo para usuários existentes), função `private.has_module_access(text)` e policies RLS por módulo em `public.users`, `public.opportunities`, `public.opportunity_contacts` e `public.opportunity_interactions` (`0` alertas em tabelas/RLS).
     - Protegidas todas as rotas `/api/users` (`POST/PATCH/DELETE` exigem `settings`, com bloqueio de auto-remoção) e `/api/opportunities/*` (exigem `opportunities`, retornando `403` sem permissão).
     - Adicionadas checkboxes de **Módulos de acesso** no modal de cadastro/edição de usuário, pills na tabela de Usuários, ocultação dinâmica no rail lateral e estado vazio `#no-modules-state` para usuários sem módulos liberados.
+15. **Catálogo Próprio de Empresas no Supabase + Importação CSV em Lotes (2026-12-16):**
+    - Aplicadas migrations `20261216131235_create_company_catalog_table` e `20261216131255_harden_company_catalog_zero_trust` criando `public.company_catalog` com índices B-tree exatos em `empresa_id_digits` (`UNIQUE`) e `empresa_cnpj_digits`, e política RLS `deny-all` para `anon`/`authenticated` (impedindo scraping direto de PII via PostgREST; `0` alertas nos advisors de segurança).
+    - Criados [`api/_lib/catalog.js`](../api/_lib/catalog.js), [`api/catalog/stats.js`](../api/catalog/stats.js) e [`api/catalog/import.js`](../api/catalog/import.js) (lotes de até 1.000 linhas / 2,5 MB, deduplicação intra-lote, upsert idempotente e telemetria `@vercel/functions`), e migrados [`api/opportunities/lookup.js`](../api/opportunities/lookup.js) e `POST /api/opportunities` para consultar `public.company_catalog` no lugar do Google Sheets (eliminando o bloqueio de DLP externo).
+    - Adicionada a subaba **`Configurações → Base de empresas`** (`#configuracoes/base`) com parser CSV RFC-4180 em streaming no navegador, validação instantânea das 12 colunas e barra de progresso em lotes com cancelamento.
 
 ---
 

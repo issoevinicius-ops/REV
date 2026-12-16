@@ -247,44 +247,134 @@
               type="button"
               role="tab"
               aria-selected="true"
+              aria-controls="settings-panel-users"
             >
               Usuários
             </button>
-          </div>
-
-          <div class="submodule-header">
-            <div class="submodule-heading-group">
-              <h1 class="submodule-title">Usuários</h1>
-              <span id="users-count-badge" class="count-pill">0</span>
-            </div>
-
-            <button id="open-user-modal-btn" class="btn-primary" type="button">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-              </svg>
-              <span>Novo usuário</span>
+            <button
+              id="tab-companies"
+              class="subnav-pill"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settings-panel-companies"
+            >
+              Base de empresas
             </button>
           </div>
 
-          <!-- Users List Card -->
-          <div class="users-card">
-            <div class="users-table-wrap">
-              <table class="users-table" aria-label="Lista de usuários cadastrados">
-                <thead>
-                  <tr>
-                    <th scope="col">Nome</th>
-                    <th scope="col">Sobrenome</th>
-                    <th scope="col">Email</th>
-                    <th scope="col">Acesso</th>
-                    <th scope="col" class="col-actions"><span class="sr-only">Ações</span></th>
-                  </tr>
-                </thead>
-                <tbody id="users-tbody">
-                  <tr>
-                    <td colspan="5" class="table-state-cell">Carregando usuários...</td>
-                  </tr>
-                </tbody>
-              </table>
+          <div id="settings-panel-users" role="tabpanel" aria-labelledby="tab-users">
+            <div class="submodule-header">
+              <div class="submodule-heading-group">
+                <h1 class="submodule-title">Usuários</h1>
+                <span id="users-count-badge" class="count-pill">0</span>
+              </div>
+
+              <button id="open-user-modal-btn" class="btn-primary" type="button">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <span>Novo usuário</span>
+              </button>
+            </div>
+
+            <!-- Users List Card -->
+            <div class="users-card">
+              <div class="users-table-wrap">
+                <table class="users-table" aria-label="Lista de usuários cadastrados">
+                  <thead>
+                    <tr>
+                      <th scope="col">Nome</th>
+                      <th scope="col">Sobrenome</th>
+                      <th scope="col">Email</th>
+                      <th scope="col">Acesso</th>
+                      <th scope="col" class="col-actions"><span class="sr-only">Ações</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="users-tbody">
+                    <tr>
+                      <td colspan="5" class="table-state-cell">Carregando usuários...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Submódulo: Base de empresas -->
+          <div id="settings-panel-companies" class="is-hidden" role="tabpanel" aria-labelledby="tab-companies">
+            <div class="submodule-header">
+              <div class="submodule-heading-group">
+                <h2 class="submodule-title">Base de empresas</h2>
+                <span id="companies-count-badge" class="count-pill">—</span>
+              </div>
+              <span id="companies-last-sync" class="companies-meta-note"></span>
+            </div>
+
+            <div class="users-card companies-import-card">
+              <div id="csv-dropzone" class="csv-dropzone" tabindex="0" role="button" aria-label="Selecionar ou arrastar arquivo CSV">
+                <input id="csv-file-input" type="file" accept=".csv,text/csv" class="sr-only" />
+                <div class="csv-dropzone-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 16V4m0 0-4 4m4-4 4 4" />
+                    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                  </svg>
+                </div>
+                <p class="csv-dropzone-title">Arraste o arquivo CSV da base ou clique para selecionar</p>
+                <p class="csv-dropzone-desc">
+                  Formato UTF-8 (separador <code>,</code> ou <code>;</code>) com as 12 colunas padrão da base de empresas.
+                </p>
+              </div>
+
+              <div id="csv-validation-error" class="form-error is-hidden" role="alert"></div>
+
+              <div id="csv-ready-state" class="csv-state-panel is-hidden">
+                <div class="csv-file-summary">
+                  <div class="csv-file-meta">
+                    <strong id="csv-file-name" class="csv-file-name"></strong>
+                    <span id="csv-file-stats" class="csv-file-stats"></span>
+                  </div>
+                  <div class="csv-file-actions">
+                    <button id="csv-clear-btn" class="btn-secondary" type="button">Trocar arquivo</button>
+                    <button id="csv-start-btn" class="btn-primary" type="button">Importar base</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="csv-progress-state" class="csv-state-panel is-hidden" aria-live="polite">
+                <div class="csv-progress-header">
+                  <span id="csv-progress-label" class="csv-progress-label">Enviando lotes…</span>
+                  <span id="csv-progress-counter" class="csv-progress-counter">0 empresas</span>
+                </div>
+                <div class="csv-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="csv-progress-bar-wrap">
+                  <div id="csv-progress-fill" class="csv-progress-fill" style="width: 0%"></div>
+                </div>
+                <div class="csv-progress-footer">
+                  <span id="csv-batch-detail" class="csv-batch-detail">Preparando…</span>
+                  <button id="csv-cancel-btn" class="btn-secondary" type="button">Cancelar</button>
+                </div>
+              </div>
+
+              <div id="csv-result-state" class="csv-state-panel is-hidden">
+                <div class="csv-result-header">
+                  <strong id="csv-result-title" class="csv-result-title">Importação concluída</strong>
+                  <button id="csv-reset-btn" class="btn-secondary" type="button">Nova importação</button>
+                </div>
+                <div class="csv-result-metrics">
+                  <div class="csv-metric-pill is-created">
+                    <span class="csv-metric-value" id="csv-res-upserted">0</span>
+                    <span class="csv-metric-label">Processadas</span>
+                  </div>
+                  <div class="csv-metric-pill is-updated">
+                    <span class="csv-metric-value" id="csv-res-dedup">0</span>
+                    <span class="csv-metric-label">Duplicadas no lote</span>
+                  </div>
+                  <div class="csv-metric-pill is-skipped">
+                    <span class="csv-metric-value" id="csv-res-skipped">0</span>
+                    <span class="csv-metric-label">Ignoradas</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
