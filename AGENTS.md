@@ -24,6 +24,7 @@ O repositório `issoevinicius-ops/REV` é **PÚBLICO** no GitHub. **Nunca** vers
 - Arquivos `.env`, `.env.local`, `.env.*` (apenas `.env.example` com valores vazios é permitido) ou diretório `.vercel/`.
 - Chaves de API ou JWTs do Supabase (`sb_publishable_*`, `sb_secret_*`, tokens `eyJ...`, `service_role`).
 - Credenciais GCP / Google Sheets (`GOOGLE_SERVICE_ACCOUNT_*`, chaves privadas RSA `BEGIN PRIVATE KEY`, IDs de planilhas corporativas privadas).
+- Credenciais GoTo Connect (`GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`, `access_token` / `refresh_token`).
 - Links de bypass/compartilhamento da Vercel contendo `?_vercel_share=...` ou tokens de autenticação/OIDC.
 - E-mails pessoais ou corporativos reais cadastrados no banco de dados (ex.: seeds de usuários reais ficam no Supabase, nunca hardcoded no Git).
 - IDs/tokens privados desnecessários que possam ser descobertos dinamicamente via MCP (`list_projects`, `list_teams`).

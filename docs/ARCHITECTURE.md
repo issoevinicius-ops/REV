@@ -12,16 +12,18 @@ O **Rev** adota uma arquitetura enxuta, Zero-Trust, de baixa latência na Améri
 flowchart LR
   User["Navegador do Usuário"] -->|"HTTPS (Static + CSP/SRI)"| VercelCDN["Vercel Edge CDN\n(index.html, css/*, js/*)"]
   User -->|"OTP / Sessão\n(Publishable Key)"| GoTrue["Supabase Auth (GoTrue)\nEmail OTP 6–8 dígitos"]
-  User -->|"Bearer JWT\n/api/auth/* · /api/session · /api/users · /api/catalog/* · /api/prospects*"| VercelFn["Vercel Functions (Node.js)\nRegião gru1"]
+  User -->|"WebRTC Audio + WSS\n(wss://*.jive.com · wss://*.goto.com)"| GoTo["GoTo Connect\n(WebRTC / OAuth / Calls v2)"]
+  User -->|"Bearer JWT\n/api/auth/* · /api/session · /api/users · /api/catalog · /api/prospect-queue · /api/prospects* · /api/goto/*"| VercelFn["Vercel Functions (Node.js)\nRegião gru1"]
+  VercelFn -->|"OAuth PAT + REST\n(GOTO_CLIENT_ID / SECRET / PAT)"| GoTo
   VercelFn -->|"Promise.all: /auth/v1/user + /rest/v1/*\n(JWT do usuário · RLS Zero-Trust)"| Supabase["Supabase PostgreSQL 17\nProjeto REV · Região sa-east-1"]
-  VercelFn -->|"SUPABASE_SECRET_KEY pós-AuthZ\nLookup exato + Upsert em lote"| Catalog["public.company_catalog\n(RLS deny-all para anon/authenticated)"]
+  VercelFn -->|"SUPABASE_SECRET_KEY pós-AuthZ\nLookup, Upsert, Fila & Claim RPC"| Catalog["public.company_catalog\npublic.prospect_queue\n(RLS deny-all para anon/authenticated)"]
   GitHub["GitHub\nissoevinicius-ops/REV (main)"] -->|"Auto Deploy on Push"| VercelCDN
   GitHub -->|"Auto Deploy on Push"| VercelFn
 ```
 
 ### Princípios Arquiteturais
 - **Proximidade geográfica:** Vercel Functions pinadas em **`gru1` (São Paulo)** via [`vercel.json`](../vercel.json), falando diretamente com o Supabase em **`sa-east-1` (São Paulo)**.
-- **Fronteira de credenciais no servidor:** o navegador recebe apenas `SUPABASE_URL` e a chave pública (`SUPABASE_PUBLISHABLE_KEY`) via `GET /api/auth-config`. `SUPABASE_SECRET_KEY` fica **exclusivamente** no servidor em `/api/auth/send-otp` e [`api/_lib/catalog.js`](../api/_lib/catalog.js) (acessando `public.company_catalog` somente após verificação de JWT + `hasModuleAccess`), e todas as demais operações de dados em `/api/users`, `/api/session` e `/api/prospects/*` usam o **JWT do próprio usuário** sob RLS.
+- **Fronteira de credenciais no servidor:** o navegador recebe apenas `SUPABASE_URL` e a chave pública (`SUPABASE_PUBLISHABLE_KEY`) via `GET /api/auth-config`. `SUPABASE_SECRET_KEY` fica **exclusivamente** no servidor em `/api/auth/send-otp`, [`api/_lib/catalog.js`](../api/_lib/catalog.js) e [`api/_lib/prospect-queue.js`](../api/_lib/prospect-queue.js) (acessando `public.company_catalog` e `public.prospect_queue` somente após verificação de JWT + `hasModuleAccess`). As credenciais GoTo (`GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`) e o `access_token` OAuth ficam **exclusivamente** em [`api/_lib/goto.js`](../api/_lib/goto.js), nunca sendo enviados ao navegador. Todas as demais operações de dados em `/api/users`, `/api/session` e `/api/prospects/*` usam o **JWT do próprio usuário** sob RLS.
 - **Zero build step no frontend:** HTML, CSS e ES Modules nativos (`<script type="module">` para `js/main.js` + `<script defer>` com SRI `sha384` para `@supabase/supabase-js`) entregues direto pela CDN da Vercel com Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
 
 ---
@@ -32,9 +34,9 @@ Arquivos principais:
 
 | Arquivo | Responsabilidade |
 |---|---|
-| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + e-mail/Sair), módulo **Prospecção**, módulo `Configurações → Usuários` + `Base de empresas`, `#no-modules-state`, modal de captura 1× e **Modal Centralizado de 3 Folhas**. |
-| [`styles.css`](../styles.css) + [`css/prospects.css`](../css/prospects.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, checkboxes/pills de módulos, dropzone/progresso CSV, grid compacto de cartões de Prospecção, modal de lookup, Modal Centralizado de 3 Folhas e timeline vertical). |
-| [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, visibilidade do rail por `allowed_modules`, roteamento por hash (`#prospeccao`, `#configuracoes/usuarios`, `#configuracoes/base` e fallback `#no-modules-state`) e módulos. |
+| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + e-mail/Sair), módulo **Prospecção**, módulo `Configurações → Usuários` + `Base de empresas` + `Lista de prospecção`, `#no-modules-state`, modal de captura 1×, **Modal Centralizado de 3 Folhas** e **Modal de Ligação WebRTC**. |
+| [`styles.css`](../styles.css) + [`css/prospects.css`](../css/prospects.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, checkboxes/pills de módulos, dropzone/progresso CSV, grid compacto de cartões de Prospecção, modal de lookup, Modal Centralizado de 3 Folhas, Modal de Ligação WebRTC e timeline vertical). |
+| [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, visibilidade do rail por `allowed_modules`, roteamento por hash (`#prospeccao`, `#configuracoes/usuarios`, `#configuracoes/base`, `#configuracoes/lista` e fallback `#no-modules-state`) e módulos. |
 | [`js/core/`](../js/core/) | `auth.js` (Auth Gate + SWR config), `api.js` (`apiFetch` com Bearer JWT), `dom.js` (`escapeHtml`, `getInitials`, `copyToClipboard`) e `csv.js` (parser CSV RFC-4180 streaming compartilhado). |
 | [`js/modules/users/users.view.js`](../js/modules/users/users.view.js) | Submódulo `Configurações → Usuários` (CRUD autenticado com checkboxes de `allowed_modules`, pills de acesso e trava visual no próprio usuário). |
 | [`js/modules/companies/companies-import.view.js`](../js/modules/companies/companies-import.view.js) | Submódulo `Configurações → Base de empresas` (validação de cabeçalho, parser CSV RFC-4180 em streaming no navegador e envio em lotes de 1.000 linhas com retry e cancelamento). |
@@ -108,6 +110,17 @@ Definida inicialmente em [`20261214194330_create_opportunities_table.sql`](../su
 Definidas inicialmente em [`20261215142920_add_opportunity_contacts_and_interactions.sql`](../supabase/migrations/20261215142920_add_opportunity_contacts_and_interactions.sql), ajustadas por [`20261215150705_remove_planilha_wording.sql`](../supabase/migrations/20261215150705_remove_planilha_wording.sql) e renomeadas/endurecidas em [`20261216165301_rename_opportunities_to_prospects.sql`](../supabase/migrations/20261216165301_rename_opportunities_to_prospects.sql):
 - **`prospect_contacts`**: contatos adicionais descobertos na empresa (`name`, `role`, `phone`, `email`, `created_by_user_id`) vinculados por FK `ON DELETE CASCADE` e protegidos por `(select private.has_module_access('prospects'))`.
 - **`prospect_interactions`**: timeline vertical append-only (`SELECT` e `INSERT` apenas para `source = 'manual'` com `private.has_module_access('prospects')`); eventos `source = 'system'` (`imported`, `owner_changed`, `notes_updated`, `contact_added`) são gravados atomicamente por triggers `SECURITY DEFINER` com texto neutro (`"Prospecção importada da base de origem."`).
+
+### Tabela `public.company_catalog`
+Definida em [`20261216131235_create_company_catalog_table.sql`](../supabase/migrations/20261216131235_create_company_catalog_table.sql) e endurecida em [`20261216131255_harden_company_catalog_zero_trust.sql`](../supabase/migrations/20261216131255_harden_company_catalog_zero_trust.sql):
+- Armazena a base corporativa importada via CSV (~186k empresas) com índices exatos em `empresa_id_digits` (`UNIQUE`) e `empresa_cnpj_digits`.
+- **RLS Zero-Trust (`deny-all`):** `anon` e `authenticated` bloqueados; leitura e upsert em lote mediados exclusivamente por [`api/_lib/catalog.js`](../api/_lib/catalog.js) após validação de JWT + `hasModuleAccess()`.
+
+### Tabela `public.prospect_queue` & RPCs Atômicas
+Definidas em [`20261216173744_create_prospect_queue_and_claim_rpc.sql`](../supabase/migrations/20261216173744_create_prospect_queue_and_claim_rpc.sql) e endurecidas em [`20261216174419_harden_prospect_queue_rpc.sql`](../supabase/migrations/20261216174419_harden_prospect_queue_rpc.sql):
+- Fila FIFO de prospecção com os mesmos 12 campos do CSV, `status` (`'pending' | 'pulled' | 'skipped'`), índice único parcial em `empresa_id_digits` (`WHERE status = 'pending'`) e índice FIFO parcial (`source_row_number ASC NULLS LAST, id ASC`).
+- **RLS Zero-Trust (`deny-all`):** acesso exclusivo via `service_role` em [`api/_lib/prospect-queue.js`](../api/_lib/prospect-queue.js).
+- **RPCs (`SECURITY DEFINER`, `SET search_path = ''`, restritas a `service_role`):** `public.import_prospect_queue_batch` (substituição transacional da fila pendente + insert idempotente) e `public.claim_next_prospect(p_user_id)` (`FOR UPDATE SKIP LOCKED` + filtro `NOT EXISTS` em `public.prospects`).
 
 ---
 
