@@ -63,12 +63,14 @@ Todos os endpoints executam em **Node.js Web Fetch Handler** na região `gru1` (
 | [`api/prospects/[id].js`](../api/prospects/%5Bid%5D.js) | `GET/PATCH` | `Bearer <JWT>` + `prospects` | Single-fetch com embedding PostgREST (`prospect`, `contacts`, `interactions`) para o modal de 3 folhas e atualização de `notes` / `owner_user_id`. |
 | [`api/prospects/[id]/contacts.js`](../api/prospects/%5Bid%5D/contacts.js) | `POST/DELETE` | `Bearer <JWT>` + `prospects` | Cadastra e remove contatos adicionais encontrados na empresa (dispara evento `contact_added` via trigger). |
 | [`api/prospects/[id]/interactions.js`](../api/prospects/%5Bid%5D/interactions.js) | `POST` | `Bearer <JWT>` + `prospects` | Registra interações manuais (`whatsapp`, `call`, `email`, `meeting`, `note`) na timeline vertical. |
+| [`api/goto/call.js`](../api/goto/call.js) | `POST` | `Bearer <JWT>` + `prospects` | Normaliza telefone E.164, dispara chamada Click-to-Call na GoTo (`calls/v2/calls`) e registra evento `call` na timeline. |
 
 ### Helpers Compartilhados
 - [`api/_lib/auth.js`](../api/_lib/auth.js): fast-fail local de JWT + `Promise.all` em GoTrue (`/auth/v1/user`) e PostgREST (`/rest/v1/users`) com checagem estrita de sessão, allowlist e `hasModuleAccess()`.
 - [`api/_lib/catalog.js`](../api/_lib/catalog.js): lookup exato por ID/CNPJ (`LIMIT 25`), estatísticas (`HEAD count=exact`) e upsert idempotente em lote em `public.company_catalog` usando `SUPABASE_SECRET_KEY` exclusivamente no servidor após verificação de JWT + permissão de módulo.
 - [`api/_lib/prospect-queue.js`](../api/_lib/prospect-queue.js): estatísticas da fila, substituição da fila pendente + inserção em lote e execução da RPC atômica `claim_next_prospect`.
 - [`api/_lib/prospects.js`](../api/_lib/prospects.js): seletores PostgREST, hidratação em memória de usuários e validadores compartilhados pelos endpoints `/api/prospects/*`.
+- [`api/_lib/goto.js`](../api/_lib/goto.js): cliente GoTo Connect server-side (troca de PAT com single-flight cache, descoberta do `lineId` primário, normalização E.164 e disparo `calls/v2/calls` com retry em `401`).
 
 ### Telemetria (Vercel Custom Metrics)
 Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../package.json)):
@@ -82,6 +84,7 @@ Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../pa
 - `prospects.claim_next` / `prospects.claim_next_duration_ms`
 - `prospects.lookup` / `prospects.lookup_duration_ms`
 - `prospects.operations` / `prospects.duration_ms`
+- `goto.call` / `goto.call_duration_ms`
 
 ---
 

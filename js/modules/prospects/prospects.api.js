@@ -131,5 +131,18 @@ export function createProspectsApi(apiFetch) {
       }
       return payload.interaction;
     },
+
+    async callViaGoTo({ prospectId, phone, contactName }) {
+      const res = await apiFetch('/api/goto/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prospectId, phone, contactName }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível iniciar a ligação via GoTo.');
+      }
+      return payload;
+    },
   };
 }

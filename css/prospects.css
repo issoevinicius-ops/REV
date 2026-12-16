@@ -947,6 +947,49 @@
   color: var(--ink-primary);
 }
 
+.contact-action-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.contact-action-btn.is-call:hover:not(:disabled) {
+  background: var(--tonal-active-bg);
+  color: var(--tonal-active-icon);
+}
+
+.contact-action-btn.is-call:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.contact-action-btn.is-call.is-calling,
+.contact-action-btn.is-call:disabled {
+  background: var(--tonal-active-bg);
+  color: var(--tonal-active-icon);
+  opacity: 0.78;
+  cursor: wait;
+}
+
+.contact-action-btn.is-call.is-called,
+.contact-action-btn.is-call.is-called:hover {
+  background: rgba(30, 142, 62, 0.12);
+  color: var(--dot-emerald);
+}
+
+.call-btn-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(11, 87, 208, 0.24);
+  border-top-color: var(--tonal-active-icon);
+  animation: callBtnSpin 650ms linear infinite;
+}
+
+@keyframes callBtnSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .contact-action-btn.is-whatsapp:hover {
   background: rgba(30, 142, 62, 0.1);
   color: var(--dot-emerald);
@@ -1321,10 +1364,18 @@
   font-size: 12px;
   color: var(--ink-tertiary);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .drawer-status-text.is-error {
   color: var(--ink-danger);
+}
+
+.drawer-status-text.is-success {
+  color: var(--dot-emerald);
+  font-weight: 500;
 }
 
 .opp-drawer-footer-actions {
@@ -1332,6 +1383,7 @@
   align-items: center;
   gap: 10px;
   margin-left: auto;
+  min-width: 0;
 }
 
 @media (max-width: 1079px) {
@@ -1396,6 +1448,8 @@
 
   .opp-modal-footer {
     padding: 10px 16px;
+    height: auto;
+    flex-wrap: wrap;
   }
 }
 
@@ -1404,5 +1458,9 @@
   .opp-modal {
     animation: none;
     transition: none;
+  }
+
+  .call-btn-spinner {
+    animation: none;
   }
 }

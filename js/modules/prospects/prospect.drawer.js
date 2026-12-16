@@ -33,6 +33,12 @@ const MAIL_ICON_SVG = `
   </svg>
 `;
 
+const CALL_ICON_SVG = `
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M4.3 2.5h2.1l.9 2.5-1.3 1.1a8.2 8.2 0 0 0 3.9 3.9l1.1-1.3 2.5.9v2.1c0 .7-.6 1.3-1.3 1.3A9.7 9.7 0 0 1 3 3.8c0-.7.6-1.3 1.3-1.3Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+  </svg>
+`;
+
 const EVENT_TYPE_META = {
   whatsapp: { label: 'WhatsApp', tone: 'whatsapp' },
   call: { label: 'Ligação', tone: 'call' },
@@ -49,7 +55,7 @@ function getTimelineIconSvg(eventType) {
   if (eventType === 'whatsapp') return WHATSAPP_ICON_SVG;
   if (eventType === 'email') return MAIL_ICON_SVG;
   if (eventType === 'call') {
-    return `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.3 2.5h2.1l.9 2.5-1.3 1.1a8.2 8.2 0 0 0 3.9 3.9l1.1-1.3 2.5.9v2.1c0 .7-.6 1.3-1.3 1.3A9.7 9.7 0 0 1 3 3.8c0-.7.6-1.3 1.3-1.3Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>`;
+    return CALL_ICON_SVG;
   }
   if (eventType === 'meeting') {
     return `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1.75" stroke="currentColor" stroke-width="1.35"/><path d="M5.25 2v2.25M10.75 2v2.25M2.25 6.5h11.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>`;
@@ -139,10 +145,15 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   let isSaving = false;
   let isSavingContact = false;
   let isSavingInteraction = false;
+  let isCalling = false;
+  let drawerSessionId = 0;
 
-  function setStatus(text, isError = false) {
+  function setStatus(text, options = false) {
+    const isError = typeof options === 'boolean' ? options : Boolean(options?.error);
+    const isSuccess = typeof options === 'object' && options !== null ? Boolean(options.success) : false;
     statusEl.textContent = text || '';
-    statusEl.classList.toggle('is-error', Boolean(isError));
+    statusEl.classList.toggle('is-error', isError);
+    statusEl.classList.toggle('is-success', isSuccess);
   }
 
   function setActiveSheet(sheetName) {
@@ -210,6 +221,11 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
             </div>
 
             <div class="contact-row-actions">
+              ${
+                c.phone
+                  ? `<button class="contact-action-btn is-call" type="button" data-call-phone="${escapeHtml(c.phone)}" data-call-name="${escapeHtml(c.name || '')}" title="Ligar via GoTo" aria-label="Ligar via GoTo para ${escapeHtml(c.name || c.phone)}">${CALL_ICON_SVG}</button>`
+                  : ''
+              }
               ${
                 waUrl
                   ? `<a class="contact-action-btn is-whatsapp" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir no WhatsApp" aria-label="WhatsApp ${escapeHtml(c.name)}">${WHATSAPP_ICON_SVG}</a>`
@@ -348,6 +364,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
     const contactRows = [];
 
     for (const p of phones) {
+      const companyName = humanizeCompanyName(opp.empresa_nome) || '';
       const waBtn = p.whatsappUrl
         ? `<a class="contact-action-btn is-whatsapp" href="${escapeHtml(p.whatsappUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir no WhatsApp" aria-label="Abrir WhatsApp para ${escapeHtml(p.value)}">${WHATSAPP_ICON_SVG}</a>`
         : '';
@@ -359,6 +376,9 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
             <span class="contact-tag">${escapeHtml(p.tag)}</span>
           </div>
           <div class="contact-row-actions">
+            <button class="contact-action-btn is-call" type="button" data-call-phone="${escapeHtml(p.value)}" data-call-name="${escapeHtml(companyName)}" title="Ligar via GoTo" aria-label="Ligar via GoTo para ${escapeHtml(p.value)}">
+              ${CALL_ICON_SVG}
+            </button>
             ${waBtn}
             <button class="contact-action-btn" type="button" data-copy="${escapeHtml(p.value)}" title="Copiar telefone" aria-label="Copiar ${escapeHtml(p.value)}">
               ${COPY_ICON_SVG}
@@ -441,6 +461,8 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
 
   function open(opp) {
     if (!opp) return;
+    drawerSessionId += 1;
+    isCalling = false;
     activeOpportunity = opp;
     extraContactsCache = [];
     interactionsCache = [];
@@ -460,6 +482,8 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
   }
 
   function close() {
+    drawerSessionId += 1;
+    isCalling = false;
     activeRequestToken++;
     backdrop.classList.add('is-hidden');
     activeOpportunity = null;
@@ -501,8 +525,69 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
 
   cancelContactBtn.addEventListener('click', () => toggleExtraContactForm(false));
 
-  // One-click copy & contact deletion delegation
+  async function handleCallClick(btn) {
+    if (!activeOpportunity || isCalling) return;
+    const phone = btn.dataset.callPhone || '';
+    if (!phone) return;
+
+    const sessionId = drawerSessionId;
+    const targetProspectId = activeOpportunity?.id;
+    const contactName = btn.dataset.callName || '';
+    const originalHtml = btn.innerHTML;
+    const originalTitle = btn.getAttribute('title') || '';
+
+    isCalling = true;
+    btn.classList.add('is-calling');
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    btn.innerHTML = '<span class="call-btn-spinner" aria-hidden="true"></span>';
+    setStatus('Ligando…');
+
+    try {
+      const result = await api.callViaGoTo({
+        prospectId: targetProspectId,
+        phone,
+        contactName,
+      });
+
+      if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetProspectId) {
+        return;
+      }
+
+      setStatus('Ramal chamado — atenda no GoTo', { success: true });
+      btn.classList.add('is-called');
+      setTimeout(() => {
+        btn.classList.remove('is-called');
+      }, 2000);
+
+      if (result?.interaction) {
+        interactionsCache = [result.interaction, ...interactionsCache];
+        renderTimeline({ isLoading: false });
+      }
+    } catch (err) {
+      if (sessionId === drawerSessionId && activeOpportunity?.id === targetProspectId) {
+        setStatus(err.message || 'Não foi possível iniciar a ligação via GoTo.', true);
+      }
+    } finally {
+      if (sessionId === drawerSessionId) {
+        isCalling = false;
+        btn.classList.remove('is-calling');
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        btn.innerHTML = originalHtml;
+        if (originalTitle) btn.setAttribute('title', originalTitle);
+      }
+    }
+  }
+
+  // One-click call, copy & contact deletion delegation
   backdrop.addEventListener('click', async (e) => {
+    const callBtn = e.target.closest('[data-call-phone]');
+    if (callBtn && activeOpportunity) {
+      await handleCallClick(callBtn);
+      return;
+    }
+
     const delBtn = e.target.closest('[data-delete-contact-id]');
     if (delBtn && activeOpportunity) {
       const contactId = Number(delBtn.dataset.deleteContactId);
