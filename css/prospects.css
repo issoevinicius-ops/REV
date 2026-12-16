@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Rev — Módulo Oportunidades (Apple HIG × Google Material 3 · Light-only)
+   Rev — Módulo Prospecções (Apple HIG × Google Material 3 · Light-only)
    ========================================================================== */
 
 .opportunities-module {
@@ -353,7 +353,7 @@
 }
 
 /* ==========================================================================
-   Modal: Nova Oportunidade (Lookup ID / CNPJ)
+   Modal: Nova Prospecção (Lookup ID / CNPJ)
    ========================================================================== */
 
 .modal-sheet-capture {

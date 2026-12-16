@@ -44,9 +44,9 @@ As decisões abaixo foram explicitamente definidas pelo Vinicius e devem ser res
    - **Ícone de Configurações:** manter a engrenagem geométrica `D6` de 6 dentes (`viewBox="0 0 24 24"`, traço `1.75px`, concêntrica em `(12, 12)`) no rodapé da barra lateral.
 4. **Módulo `Configurações → Usuários`:**
    - Clicar na engrenagem chama diretamente o submódulo **Usuários**.
-   - O cadastro/edição de usuário contém **Nome**, **Sobrenome**, **Email** e checkboxes de **Módulos de acesso** (`Oportunidades`, `Configurações`), com trava visual e server-side contra auto-remoção de `Configurações`.
-5. **Cabeçalho do Sistema (Topbar):** exibir o **nome do módulo ativo** à esquerda (`Oportunidades`, `Configurações` — acompanhado do contador contextual quando aplicável, sem repetir o título no corpo) e o e-mail do usuário autenticado + botão **`Sair`** à direita.
-6. **Espaçamento Rail × Módulo e Densidade de Cards:** manter respiro visível (`10px`) entre o rail lateral (`VR`) e a folha principal `.canvas-sheet`, com cards de Oportunidades em densidade compacta (`minmax(264px, 1fr)`, `padding: 12px 14px`, título em 1 linha, até 2 chips + `+N`).
+   - O cadastro/edição de usuário contém **Nome**, **Sobrenome**, **Email** e checkboxes de **Módulos de acesso** (`Prospecções`, `Configurações`), com trava visual e server-side contra auto-remoção de `Configurações`.
+5. **Cabeçalho do Sistema (Topbar):** exibir o **nome do módulo ativo** à esquerda (`Prospecções`, `Configurações` — acompanhado do contador contextual quando aplicável, sem repetir o título no corpo) e o e-mail do usuário autenticado + botão **`Sair`** à direita.
+6. **Espaçamento Rail × Módulo e Densidade de Cards:** manter respiro visível (`10px`) entre o rail lateral (`VR`) e a folha principal `.canvas-sheet`, com cards de Prospecções em densidade compacta (`minmax(264px, 1fr)`, `padding: 12px 14px`, título em 1 linha, até 2 chips + `+N`).
 
 ---
 

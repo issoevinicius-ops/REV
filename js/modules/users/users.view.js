@@ -16,7 +16,7 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
   const inputFirstName = document.getElementById('input-first-name');
   const inputLastName = document.getElementById('input-last-name');
   const inputEmail = document.getElementById('input-email');
-  const chkOpportunities = document.getElementById('chk-module-opportunities');
+  const chkProspects = document.getElementById('chk-module-prospects');
   const chkSettings = document.getElementById('chk-module-settings');
   const rowModuleSettings = document.getElementById('row-module-settings');
   const settingsLockBadge = document.getElementById('settings-lock-badge');
@@ -58,7 +58,7 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
 
       const modules = Array.isArray(userToEdit.allowed_modules) ? userToEdit.allowed_modules : [];
       const isSelf = Boolean(currentUser && userToEdit.id === currentUser.id);
-      chkOpportunities.checked = modules.includes('opportunities');
+      chkProspects.checked = modules.includes('prospects');
       chkSettings.checked = isSelf ? true : modules.includes('settings');
       setSettingsLock(isSelf);
     } else {
@@ -82,8 +82,8 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
   function renderModulesCell(allowedModules) {
     const modules = Array.isArray(allowedModules) ? allowedModules : [];
     const pills = [];
-    if (modules.includes('opportunities')) {
-      pills.push('<span class="module-pill">Oportunidades</span>');
+    if (modules.includes('prospects')) {
+      pills.push('<span class="module-pill">Prospecções</span>');
     }
     if (modules.includes('settings')) {
       pills.push('<span class="module-pill">Configurações</span>');
@@ -227,7 +227,7 @@ export function createUsersModule({ apiFetch, getCurrentUser, onSelfUpdated, onU
     }
 
     const allowed_modules = [];
-    if (chkOpportunities.checked) allowed_modules.push('opportunities');
+    if (chkProspects.checked) allowed_modules.push('prospects');
     if (chkSettings.checked || chkSettings.disabled) allowed_modules.push('settings');
 
     saveUserBtn.disabled = true;

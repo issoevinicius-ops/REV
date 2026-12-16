@@ -1,14 +1,14 @@
 import { createApiClient } from './core/api.js';
 import { createAuthController } from './core/auth.js';
 import { createUsersModule } from './modules/users/users.view.js';
-import { createOpportunitiesModule } from './modules/opportunities/opportunities.view.js';
+import { createProspectsModule } from './modules/prospects/prospects.view.js';
 import { createCompaniesImportModule } from './modules/companies/companies-import.view.js';
 
 const userInitialsTopBtn = document.getElementById('user-initials-top');
-const navOpportunitiesBtn = document.getElementById('nav-opportunities');
+const navProspectsBtn = document.getElementById('nav-prospects');
 const settingsGearBtn = document.getElementById('nav-settings-gear');
 
-const opportunitiesModuleEl = document.getElementById('opportunities-module');
+const prospectsModuleEl = document.getElementById('prospects-module');
 const settingsModuleEl = document.getElementById('settings-module');
 const noModulesStateEl = document.getElementById('no-modules-state');
 const topbarModuleTitleEl = document.getElementById('topbar-module-title');
@@ -21,7 +21,7 @@ const panelCompaniesEl = document.getElementById('settings-panel-companies');
 
 let auth = null;
 let usersModule = null;
-let opportunitiesModule = null;
+let prospectsModule = null;
 let companiesImportModule = null;
 let activeSettingsTab = 'users';
 
@@ -35,15 +35,15 @@ function hasAccess(moduleName) {
 }
 
 function syncRailVisibility() {
-  const canOpportunities = hasAccess('opportunities');
+  const canProspects = hasAccess('prospects');
   const canSettings = hasAccess('settings');
 
-  navOpportunitiesBtn.classList.toggle('is-hidden', !canOpportunities);
+  navProspectsBtn.classList.toggle('is-hidden', !canProspects);
   settingsGearBtn.classList.toggle('is-hidden', !canSettings);
 }
 
 function resolveDefaultRoute() {
-  if (hasAccess('opportunities')) return 'opportunities';
+  if (hasAccess('prospects')) return 'prospects';
   if (hasAccess('settings')) return 'settings';
   return 'none';
 }
@@ -55,8 +55,11 @@ function resolveRequestedRoute() {
   if (window.location.hash === '#configuracoes/usuarios' && hasAccess('settings')) {
     return { route: 'settings', settingsTab: 'users' };
   }
-  if (window.location.hash === '#oportunidades' && hasAccess('opportunities')) {
-    return { route: 'opportunities', settingsTab: 'users' };
+  if (
+    (window.location.hash === '#prospeccoes' || window.location.hash === '#oportunidades') &&
+    hasAccess('prospects')
+  ) {
+    return { route: 'prospects', settingsTab: 'users' };
   }
   return { route: resolveDefaultRoute(), settingsTab: 'users' };
 }
@@ -96,42 +99,42 @@ function setActiveRoute(requested, requestedSettingsTab = 'users') {
   let route = resolved.route;
   if (route === 'settings' && !hasAccess('settings')) {
     route = resolveDefaultRoute();
-  } else if (route === 'opportunities' && !hasAccess('opportunities')) {
+  } else if (route === 'prospects' && !hasAccess('prospects')) {
     route = resolveDefaultRoute();
   }
 
-  const isOpportunities = route === 'opportunities';
+  const isProspects = route === 'prospects';
   const isSettings = route === 'settings';
   const isNone = route === 'none';
 
-  navOpportunitiesBtn.classList.toggle('is-active', isOpportunities);
-  navOpportunitiesBtn.setAttribute('aria-current', isOpportunities ? 'page' : 'false');
+  navProspectsBtn.classList.toggle('is-active', isProspects);
+  navProspectsBtn.setAttribute('aria-current', isProspects ? 'page' : 'false');
 
   settingsGearBtn.classList.toggle('is-active', isSettings);
   settingsGearBtn.setAttribute('aria-expanded', isSettings ? 'true' : 'false');
 
-  opportunitiesModuleEl.classList.toggle('is-hidden', !isOpportunities);
+  prospectsModuleEl.classList.toggle('is-hidden', !isProspects);
   settingsModuleEl.classList.toggle('is-hidden', !isSettings);
   noModulesStateEl.classList.toggle('is-hidden', !isNone);
 
   if (topbarModuleTitleEl) {
     topbarModuleTitleEl.textContent = isSettings
       ? 'Configurações'
-      : isOpportunities
-        ? 'Oportunidades'
+      : isProspects
+        ? 'Prospecções'
         : 'Rev';
   }
   if (oppCountBadgeEl) {
-    oppCountBadgeEl.classList.toggle('is-hidden', !isOpportunities);
+    oppCountBadgeEl.classList.toggle('is-hidden', !isProspects);
   }
 
   if (isSettings) {
     setSettingsTab(resolved.settingsTab || 'users');
-  } else if (isOpportunities) {
-    if (window.location.hash !== '#oportunidades') {
-      history.replaceState(null, '', '#oportunidades');
+  } else if (isProspects) {
+    if (window.location.hash !== '#prospeccoes') {
+      history.replaceState(null, '', '#prospeccoes');
     }
-    opportunitiesModule.ensureLoaded();
+    prospectsModule.ensureLoaded();
   } else if (window.location.hash) {
     history.replaceState(null, '', window.location.pathname);
   }
@@ -146,7 +149,7 @@ auth = createAuthController({
   },
   onSignedOut: () => {
     usersModule?.reset();
-    opportunitiesModule?.reset();
+    prospectsModule?.reset();
     companiesImportModule?.reset();
   },
 });
@@ -163,10 +166,10 @@ usersModule = createUsersModule({
     auth.syncAuthenticatedIdentity(updatedSelf);
     setActiveRoute(resolveRequestedRoute());
   },
-  onUsersChanged: () => opportunitiesModule?.refreshUsers(),
+  onUsersChanged: () => prospectsModule?.refreshUsers(),
 });
 
-opportunitiesModule = createOpportunitiesModule({
+prospectsModule = createProspectsModule({
   apiFetch,
   getUsers: () => usersModule.getUsers(),
   onUsersHydrated: (users) => usersModule.hydrate(users),
@@ -183,9 +186,9 @@ function canLeaveActiveImport() {
   );
 }
 
-navOpportunitiesBtn.addEventListener('click', () => {
+navProspectsBtn.addEventListener('click', () => {
   if (!canLeaveActiveImport()) return;
-  setActiveRoute('opportunities');
+  setActiveRoute('prospects');
 });
 userInitialsTopBtn.addEventListener('click', () => {
   if (!canLeaveActiveImport()) return;

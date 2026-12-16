@@ -9,18 +9,18 @@ import {
   parseLogistics,
   parseStores,
 } from './dictionary.js';
-import { createOpportunitiesApi } from './opportunities.api.js';
+import { createProspectsApi } from './prospects.api.js';
 import { createCaptureModal } from './capture.modal.js';
-import { createOpportunityDrawer } from './opportunity.drawer.js';
+import { createOpportunityDrawer } from './prospect.drawer.js';
 
-export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated }) {
+export function createProspectsModule({ apiFetch, getUsers, onUsersHydrated }) {
   const countBadge = document.getElementById('opp-count-badge');
   const searchInput = document.getElementById('opp-search-input');
   const clearSearchBtn = document.getElementById('opp-search-clear-btn');
   const openCaptureBtn = document.getElementById('open-opp-capture-btn');
   const gridContainer = document.getElementById('opp-cards-grid');
 
-  const api = createOpportunitiesApi(apiFetch);
+  const api = createProspectsApi(apiFetch);
 
   let opportunitiesCache = [];
   let hasLoaded = false;
@@ -138,7 +138,7 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
         tabindex="0"
         role="button"
         data-opp-id="${opp.id}"
-        aria-label="Abrir oportunidade ${name}"
+        aria-label="Abrir prospecção ${name}"
       >
         <div class="opp-card-head">
           <h2 class="opp-card-title" title="${name}">${name}</h2>
@@ -186,7 +186,7 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
               <path d="M3 12.5c2.8 1.1 5.8 1.65 9 1.65s6.2-.55 9-1.65" />
             </svg>
           </div>
-          <h2 class="opp-empty-title">Nenhuma oportunidade ainda</h2>
+          <h2 class="opp-empty-title">Nenhuma prospecção ainda</h2>
           <p class="opp-empty-copy">
             Busque uma empresa por ID ou CNPJ para puxá-la para o seu painel.
           </p>
@@ -194,7 +194,7 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
-            <span>Nova oportunidade</span>
+            <span>Nova prospecção</span>
           </button>
         </div>
       `;
@@ -221,13 +221,13 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
     gridContainer.innerHTML = `
       <div class="opp-loading-state" aria-live="polite">
         <span class="auth-spinner" aria-hidden="true"></span>
-        <span>Carregando oportunidades…</span>
+        <span>Carregando prospecções…</span>
       </div>
     `;
 
     try {
-      const { opportunities, users } = await api.list();
-      opportunitiesCache = opportunities;
+      const { prospects, users } = await api.list();
+      opportunitiesCache = prospects;
       hasLoaded = true;
       if (Array.isArray(users)) {
         onUsersHydrated?.(users);
@@ -237,7 +237,7 @@ export function createOpportunitiesModule({ apiFetch, getUsers, onUsersHydrated 
       gridContainer.classList.remove('is-grid');
       gridContainer.innerHTML = `
         <div class="opp-empty-state is-compact" role="alert">
-          <h2 class="opp-empty-title">Não foi possível carregar as oportunidades</h2>
+          <h2 class="opp-empty-title">Não foi possível carregar as prospecções</h2>
           <p class="opp-empty-copy">${escapeHtml(err.message)}</p>
         </div>
       `;

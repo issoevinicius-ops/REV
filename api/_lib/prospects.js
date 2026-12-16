@@ -1,6 +1,6 @@
 export const NO_STORE = { 'Cache-Control': 'no-store' };
 
-export const OPPORTUNITY_SELECT = [
+export const PROSPECT_SELECT = [
   'id',
   'empresa_id',
   'empresa_id_digits',
@@ -26,7 +26,7 @@ export const OPPORTUNITY_SELECT = [
 
 export const CONTACT_SELECT = [
   'id',
-  'opportunity_id',
+  'prospect_id',
   'name',
   'role',
   'phone',
@@ -38,7 +38,7 @@ export const CONTACT_SELECT = [
 
 export const INTERACTION_SELECT = [
   'id',
-  'opportunity_id',
+  'prospect_id',
   'actor_user_id',
   'source',
   'event_type',
@@ -95,12 +95,12 @@ export function parsePositiveId(raw) {
   return num;
 }
 
-export function parseOpportunityIdFromRequest(request) {
+export function parseProspectIdFromRequest(request) {
   const url = new URL(request.url);
   const queryId = url.searchParams.get('id');
   if (queryId) return parsePositiveId(queryId);
 
-  const match = url.pathname.match(/\/api\/opportunities\/([^/]+)/);
+  const match = url.pathname.match(/\/api\/prospects\/([^/]+)/);
   return match ? parsePositiveId(match[1]) : null;
 }
 
@@ -120,11 +120,11 @@ export function parseOwnerId(value, usersMap, { allowNull = true } = {}) {
   if (value === null || value === '') {
     return allowNull
       ? { provided: true, value: null }
-      : { error: 'Responsável inválido.' };
+      : { error: 'Responsável obrigatório.' };
   }
-  const num = Number(value);
-  if (!Number.isInteger(num) || num <= 0 || !usersMap.has(num)) {
-    return { error: 'Responsável selecionado não encontrado.' };
+  const ownerId = Number(value);
+  if (!Number.isInteger(ownerId) || ownerId <= 0 || !usersMap.has(ownerId)) {
+    return { error: 'Responsável inválido.' };
   }
-  return { provided: true, value: num };
+  return { provided: true, value: ownerId };
 }

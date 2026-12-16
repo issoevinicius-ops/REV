@@ -119,7 +119,7 @@ export function createCaptureModal({ api, onCaptured, onOpenExisting }) {
                 class="btn-secondary btn-compact"
                 type="button"
                 data-lookup-action="open"
-                data-opportunity-id="${item.opportunity_id || ''}"
+                data-prospect-id="${item.prospect_id || ''}"
                 data-empresa-id-digits="${escapeHtml(item.empresa_id_digits)}"
               >
                 Abrir
@@ -222,10 +222,10 @@ export function createCaptureModal({ api, onCaptured, onOpenExisting }) {
     const action = btn.getAttribute('data-lookup-action');
 
     if (action === 'open') {
-      const oppId = Number(btn.getAttribute('data-opportunity-id'));
+      const prospectId = Number(btn.getAttribute('data-prospect-id'));
       const empDigits = btn.getAttribute('data-empresa-id-digits') || '';
       close();
-      onOpenExisting?.({ id: oppId, empresa_id_digits: empDigits });
+      onOpenExisting?.({ id: prospectId, empresa_id_digits: empDigits });
       return;
     }
 
@@ -240,13 +240,13 @@ export function createCaptureModal({ api, onCaptured, onOpenExisting }) {
       try {
         const created = await api.create({ empresa_id: item.empresa_id_digits });
         item.already_imported = true;
-        item.opportunity_id = created.id;
+        item.prospect_id = created.id;
         onCaptured?.(created);
 
-        // If single result, close modal and jump straight to the new opportunity drawer
+        // If single result, close modal and jump straight to the new prospect drawer
         if (lastResults.length === 1) {
           close();
-          onOpenExisting?.({ id: created.id, opportunity: created });
+          onOpenExisting?.({ id: created.id, prospect: created });
         } else {
           // Multiple accounts for the same CNPJ: keep modal open so user can import others or click Abrir
           renderResults(lastResults, 'cnpj');
@@ -254,15 +254,15 @@ export function createCaptureModal({ api, onCaptured, onOpenExisting }) {
       } catch (err) {
         if (err.status === 409) {
           item.already_imported = true;
-          item.opportunity_id = err.opportunity_id || err.opportunity?.id || null;
-          if (err.opportunity) {
-            onCaptured?.(err.opportunity);
+          item.prospect_id = err.prospect_id || err.prospect?.id || null;
+          if (err.prospect) {
+            onCaptured?.(err.prospect);
           }
           renderResults(lastResults, lastResults.length > 1 ? 'cnpj' : 'id');
         } else {
           btn.disabled = false;
           btn.textContent = 'Adicionar';
-          renderErrorState(err.message || 'Não foi possível adicionar a oportunidade.');
+          renderErrorState(err.message || 'Não foi possível adicionar a prospecção.');
         }
       }
     }

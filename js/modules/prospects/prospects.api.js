@@ -1,19 +1,19 @@
-export function createOpportunitiesApi(apiFetch) {
+export function createProspectsApi(apiFetch) {
   return {
     async list() {
-      const res = await apiFetch('/api/opportunities');
+      const res = await apiFetch('/api/prospects');
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(payload.error || 'Não foi possível carregar as oportunidades.');
+        throw new Error(payload.error || 'Não foi possível carregar as prospecções.');
       }
       return {
-        opportunities: Array.isArray(payload.opportunities) ? payload.opportunities : [],
+        prospects: Array.isArray(payload.prospects) ? payload.prospects : [],
         users: Array.isArray(payload.users) ? payload.users : null,
       };
     },
 
     async lookup(query) {
-      const res = await apiFetch(`/api/opportunities/lookup?q=${encodeURIComponent(query)}`);
+      const res = await apiFetch(`/api/prospects/lookup?q=${encodeURIComponent(query)}`);
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(payload.error || 'Não foi possível consultar a base de empresas.');
@@ -26,7 +26,7 @@ export function createOpportunitiesApi(apiFetch) {
       if (owner_user_id !== undefined) body.owner_user_id = owner_user_id;
       if (notes !== undefined) body.notes = notes;
 
-      const res = await apiFetch('/api/opportunities', {
+      const res = await apiFetch('/api/prospects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -34,22 +34,22 @@ export function createOpportunitiesApi(apiFetch) {
       const payload = await res.json().catch(() => ({}));
 
       if (res.status === 409) {
-        const err = new Error(payload.error || 'Esta empresa já foi puxada para Oportunidades.');
+        const err = new Error(payload.error || 'Esta empresa já foi puxada para Prospecções.');
         err.status = 409;
-        err.opportunity = payload.opportunity || null;
-        err.opportunity_id = payload.opportunity_id || null;
+        err.prospect = payload.prospect || null;
+        err.prospect_id = payload.prospect_id || null;
         throw err;
       }
 
       if (!res.ok) {
-        throw new Error(payload.error || 'Não foi possível adicionar a oportunidade.');
+        throw new Error(payload.error || 'Não foi possível adicionar a prospecção.');
       }
 
-      return payload.opportunity;
+      return payload.prospect;
     },
 
     async update({ id, notes, owner_user_id }) {
-      const res = await apiFetch(`/api/opportunities/${id}`, {
+      const res = await apiFetch(`/api/prospects/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notes, owner_user_id }),
@@ -58,24 +58,24 @@ export function createOpportunitiesApi(apiFetch) {
       if (!res.ok) {
         throw new Error(payload.error || 'Não foi possível salvar as alterações.');
       }
-      return payload.opportunity;
+      return payload.prospect;
     },
 
     async getDetails(id) {
-      const res = await apiFetch(`/api/opportunities/${id}`);
+      const res = await apiFetch(`/api/prospects/${id}`);
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(payload.error || 'Não foi possível carregar os detalhes.');
       }
       return {
-        opportunity: payload.opportunity || null,
+        prospect: payload.prospect || null,
         contacts: Array.isArray(payload.contacts) ? payload.contacts : [],
         interactions: Array.isArray(payload.interactions) ? payload.interactions : [],
       };
     },
 
-    async createContact(opportunityId, { name, role, phone, email }) {
-      const res = await apiFetch(`/api/opportunities/${opportunityId}/contacts`, {
+    async createContact(prospectId, { name, role, phone, email }) {
+      const res = await apiFetch(`/api/prospects/${prospectId}/contacts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, role, phone, email }),
@@ -87,9 +87,9 @@ export function createOpportunitiesApi(apiFetch) {
       return payload.contact;
     },
 
-    async deleteContact(opportunityId, contactId) {
+    async deleteContact(prospectId, contactId) {
       const res = await apiFetch(
-        `/api/opportunities/${opportunityId}/contacts?contactId=${encodeURIComponent(contactId)}`,
+        `/api/prospects/${prospectId}/contacts?contactId=${encodeURIComponent(contactId)}`,
         { method: 'DELETE' }
       );
       const payload = await res.json().catch(() => ({}));
@@ -99,8 +99,8 @@ export function createOpportunitiesApi(apiFetch) {
       return payload;
     },
 
-    async createInteraction(opportunityId, { event_type, description }) {
-      const res = await apiFetch(`/api/opportunities/${opportunityId}/interactions`, {
+    async createInteraction(prospectId, { event_type, description }) {
+      const res = await apiFetch(`/api/prospects/${prospectId}/interactions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event_type, description }),

@@ -423,10 +423,10 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated }) {
         return;
       }
 
-      if (details.opportunity) {
-        activeOpportunity = details.opportunity;
-        renderImportSheet(details.opportunity);
-        onUpdated?.(details.opportunity);
+      if (details.prospect) {
+        activeOpportunity = details.prospect;
+        renderImportSheet(details.prospect);
+        onUpdated?.(details.prospect);
       }
       extraContactsCache = details.contacts;
       interactionsCache = details.interactions;

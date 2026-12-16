@@ -1,4 +1,4 @@
-export const VALID_MODULES = ['opportunities', 'settings'];
+export const VALID_MODULES = ['prospects', 'settings'];
 const VALID_MODULE_SET = new Set(VALID_MODULES);
 
 export function normalizeAllowedModules(raw) {

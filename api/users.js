@@ -38,7 +38,7 @@ function validateUserPayload(payload, { isCreate = false } = {}) {
     }
     allowedModules = normalizeAllowedModules(payload.allowed_modules);
   } else if (isCreate) {
-    allowedModules = ['opportunities'];
+    allowedModules = ['prospects'];
   }
 
   const data = {

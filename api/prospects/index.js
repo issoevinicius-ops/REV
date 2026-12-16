@@ -5,10 +5,10 @@ import {
   attachUsers,
   buildUsersMap,
   NO_STORE,
-  OPPORTUNITY_SELECT,
   parseNotes,
   parseOwnerId,
-} from '../_lib/opportunities.js';
+  PROSPECT_SELECT,
+} from '../_lib/prospects.js';
 
 export default {
   async fetch(request) {
@@ -24,17 +24,17 @@ export default {
     try {
       const auth = await authenticateRequest(request);
       if (!auth.ok) {
-        metric('opportunities.operations', 1, { operation, outcome: auth.outcome });
+        metric('prospects.operations', 1, { operation, outcome: auth.outcome });
         return Response.json(
           { error: auth.error },
           { status: auth.status, headers: NO_STORE }
         );
       }
 
-      if (!hasModuleAccess(auth.currentUser, 'opportunities')) {
-        metric('opportunities.operations', 1, { operation, outcome: 'forbidden' });
+      if (!hasModuleAccess(auth.currentUser, 'prospects')) {
+        metric('prospects.operations', 1, { operation, outcome: 'forbidden' });
         return Response.json(
-          { error: 'Você não tem permissão para acessar o módulo Oportunidades.' },
+          { error: 'Você não tem permissão para acessar o módulo Prospecções.' },
           { status: 403, headers: NO_STORE }
         );
       }
@@ -44,29 +44,30 @@ export default {
 
       if (method === 'GET') {
         const res = await fetch(
-          `${supabaseUrl}/rest/v1/opportunities?select=${OPPORTUNITY_SELECT}&order=created_at.desc,id.desc`,
+          `${supabaseUrl}/rest/v1/prospects?select=${PROSPECT_SELECT}&order=created_at.desc,id.desc`,
           {
             method: 'GET',
             headers: buildUserHeaders(supabaseKey, accessToken),
+            signal: AbortSignal.timeout(10_000),
           }
         );
 
         if (!res.ok) {
-          metric('opportunities.operations', 1, { operation, outcome: 'error' });
+          metric('prospects.operations', 1, { operation, outcome: 'error' });
           return Response.json(
-            { error: 'Não foi possível carregar as oportunidades.' },
+            { error: 'Não foi possível carregar as prospecções.' },
             { status: res.status, headers: NO_STORE }
           );
         }
 
         const rows = await res.json().catch(() => []);
-        const opportunities = Array.isArray(rows)
+        const prospects = Array.isArray(rows)
           ? rows.map((row) => attachUsers(row, usersMap))
           : [];
 
-        metric('opportunities.operations', 1, { operation, outcome: 'success' });
+        metric('prospects.operations', 1, { operation, outcome: 'success' });
         return Response.json(
-          { opportunities, users },
+          { prospects, users },
           { status: 200, headers: NO_STORE }
         );
       }
@@ -76,7 +77,7 @@ export default {
         const empresaIdDigits = onlyDigits(body?.empresa_id);
 
         if (!empresaIdDigits || empresaIdDigits.length < 1 || empresaIdDigits.length > 20) {
-          metric('opportunities.operations', 1, { operation, outcome: 'validation_error' });
+          metric('prospects.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json(
             { error: 'Informe um ID de empresa válido.' },
             { status: 400, headers: NO_STORE }
@@ -85,7 +86,7 @@ export default {
 
         const notesCheck = parseNotes(body?.notes);
         if (notesCheck.error) {
-          metric('opportunities.operations', 1, { operation, outcome: 'validation_error' });
+          metric('prospects.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json(
             { error: notesCheck.error },
             { status: 400, headers: NO_STORE }
@@ -94,21 +95,21 @@ export default {
 
         const ownerCheck = parseOwnerId(body?.owner_user_id, usersMap, { allowNull: true });
         if (ownerCheck.error) {
-          metric('opportunities.operations', 1, { operation, outcome: 'validation_error' });
+          metric('prospects.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json(
             { error: ownerCheck.error },
             { status: 400, headers: NO_STORE }
           );
         }
 
-        // Server-side authoritative re-lookup from Supabase company_catalog (never trust client-submitted company fields)
+        // Server-side authoritative re-lookup from Supabase company_catalog
         const lookup = await lookupCompaniesInCatalog({
           supabaseUrl,
           mode: 'id',
           query: empresaIdDigits,
         });
         if (!lookup.ok) {
-          metric('opportunities.operations', 1, { operation, outcome: lookup.outcome });
+          metric('prospects.operations', 1, { operation, outcome: lookup.outcome });
           return Response.json(
             { error: lookup.error },
             { status: lookup.status, headers: NO_STORE }
@@ -120,7 +121,7 @@ export default {
         );
 
         if (!matchedCompany) {
-          metric('opportunities.operations', 1, { operation, outcome: 'not_found' });
+          metric('prospects.operations', 1, { operation, outcome: 'not_found' });
           return Response.json(
             { error: 'Empresa não encontrada na base de origem.' },
             { status: 404, headers: NO_STORE }
@@ -149,7 +150,7 @@ export default {
         };
 
         const insertRes = await fetch(
-          `${supabaseUrl}/rest/v1/opportunities?select=${OPPORTUNITY_SELECT}`,
+          `${supabaseUrl}/rest/v1/prospects?select=${PROSPECT_SELECT}`,
           {
             method: 'POST',
             headers: buildUserHeaders(supabaseKey, accessToken, {
@@ -157,19 +158,20 @@ export default {
               Prefer: 'return=representation',
             }),
             body: JSON.stringify(insertPayload),
+            signal: AbortSignal.timeout(10_000),
           }
         );
 
         if (!insertRes.ok) {
           const errBody = await insertRes.json().catch(() => ({}));
           if (insertRes.status === 409 || errBody?.code === '23505') {
-            // Return existing opportunity ID so the UI can jump straight to it
             let existing = null;
             const existingRes = await fetch(
-              `${supabaseUrl}/rest/v1/opportunities?select=${OPPORTUNITY_SELECT}&empresa_id_digits=eq.${encodeURIComponent(empresaIdDigits)}&limit=1`,
+              `${supabaseUrl}/rest/v1/prospects?select=${PROSPECT_SELECT}&empresa_id_digits=eq.${encodeURIComponent(empresaIdDigits)}&limit=1`,
               {
                 method: 'GET',
                 headers: buildUserHeaders(supabaseKey, accessToken),
+                signal: AbortSignal.timeout(10_000),
               }
             );
             if (existingRes.ok) {
@@ -179,20 +181,20 @@ export default {
                 : null;
             }
 
-            metric('opportunities.operations', 1, { operation, outcome: 'conflict' });
+            metric('prospects.operations', 1, { operation, outcome: 'conflict' });
             return Response.json(
               {
-                error: 'Esta empresa já foi puxada para Oportunidades.',
-                opportunity_id: existing?.id || null,
-                opportunity: existing,
+                error: 'Esta empresa já foi puxada para Prospecções.',
+                prospect_id: existing?.id || null,
+                prospect: existing,
               },
               { status: 409, headers: NO_STORE }
             );
           }
 
-          metric('opportunities.operations', 1, { operation, outcome: 'error' });
+          metric('prospects.operations', 1, { operation, outcome: 'error' });
           return Response.json(
-            { error: 'Não foi possível salvar a oportunidade.' },
+            { error: 'Não foi possível salvar a prospecção.' },
             { status: insertRes.status, headers: NO_STORE }
           );
         }
@@ -200,24 +202,24 @@ export default {
         const insertedRows = await insertRes.json().catch(() => []);
         const created = attachUsers(insertedRows[0] || insertPayload, usersMap);
 
-        metric('opportunities.operations', 1, { operation, outcome: 'success' });
-        return Response.json({ opportunity: created }, { status: 201, headers: NO_STORE });
+        metric('prospects.operations', 1, { operation, outcome: 'success' });
+        return Response.json({ prospect: created }, { status: 201, headers: NO_STORE });
       }
 
       if (method === 'PATCH') {
         const body = await request.json().catch(() => null);
         const id = Number(body?.id);
         if (!Number.isInteger(id) || id <= 0) {
-          metric('opportunities.operations', 1, { operation, outcome: 'validation_error' });
+          metric('prospects.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json(
-            { error: 'ID de oportunidade inválido.' },
+            { error: 'ID de prospecção inválido.' },
             { status: 400, headers: NO_STORE }
           );
         }
 
         const notesCheck = parseNotes(body?.notes);
         if (notesCheck.error) {
-          metric('opportunities.operations', 1, { operation, outcome: 'validation_error' });
+          metric('prospects.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json(
             { error: notesCheck.error },
             { status: 400, headers: NO_STORE }
@@ -226,7 +228,7 @@ export default {
 
         const ownerCheck = parseOwnerId(body?.owner_user_id, usersMap, { allowNull: true });
         if (ownerCheck.error) {
-          metric('opportunities.operations', 1, { operation, outcome: 'validation_error' });
+          metric('prospects.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json(
             { error: ownerCheck.error },
             { status: 400, headers: NO_STORE }
@@ -238,7 +240,7 @@ export default {
         if (ownerCheck.provided) patchData.owner_user_id = ownerCheck.value;
 
         if (Object.keys(patchData).length === 0) {
-          metric('opportunities.operations', 1, { operation, outcome: 'validation_error' });
+          metric('prospects.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json(
             { error: 'Nenhuma alteração válida enviada.' },
             { status: 400, headers: NO_STORE }
@@ -246,7 +248,7 @@ export default {
         }
 
         const patchRes = await fetch(
-          `${supabaseUrl}/rest/v1/opportunities?id=eq.${id}&select=${OPPORTUNITY_SELECT}`,
+          `${supabaseUrl}/rest/v1/prospects?id=eq.${id}&select=${PROSPECT_SELECT}`,
           {
             method: 'PATCH',
             headers: buildUserHeaders(supabaseKey, accessToken, {
@@ -254,29 +256,30 @@ export default {
               Prefer: 'return=representation',
             }),
             body: JSON.stringify(patchData),
+            signal: AbortSignal.timeout(10_000),
           }
         );
 
         if (!patchRes.ok) {
-          metric('opportunities.operations', 1, { operation, outcome: 'error' });
+          metric('prospects.operations', 1, { operation, outcome: 'error' });
           return Response.json(
-            { error: 'Não foi possível atualizar a oportunidade.' },
+            { error: 'Não foi possível atualizar a prospecção.' },
             { status: patchRes.status, headers: NO_STORE }
           );
         }
 
         const updatedRows = await patchRes.json().catch(() => []);
         if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
-          metric('opportunities.operations', 1, { operation, outcome: 'not_found' });
+          metric('prospects.operations', 1, { operation, outcome: 'not_found' });
           return Response.json(
-            { error: 'Oportunidade não encontrada.' },
+            { error: 'Prospecção não encontrada.' },
             { status: 404, headers: NO_STORE }
           );
         }
 
         const updated = attachUsers(updatedRows[0], usersMap);
-        metric('opportunities.operations', 1, { operation, outcome: 'success' });
-        return Response.json({ opportunity: updated }, { status: 200, headers: NO_STORE });
+        metric('prospects.operations', 1, { operation, outcome: 'success' });
+        return Response.json({ prospect: updated }, { status: 200, headers: NO_STORE });
       }
 
       return Response.json(
@@ -284,13 +287,13 @@ export default {
         { status: 405, headers: NO_STORE }
       );
     } catch {
-      metric('opportunities.operations', 1, { operation, outcome: 'error' });
+      metric('prospects.operations', 1, { operation, outcome: 'error' });
       return Response.json(
-        { error: 'Erro interno ao processar oportunidades.' },
+        { error: 'Erro interno ao processar prospecções.' },
         { status: 500, headers: NO_STORE }
       );
     } finally {
-      metric('opportunities.duration_ms', performance.now() - startedAt, { operation });
+      metric('prospects.duration_ms', performance.now() - startedAt, { operation });
     }
   },
 };

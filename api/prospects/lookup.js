@@ -19,17 +19,17 @@ export default {
     try {
       const auth = await authenticateRequest(request);
       if (!auth.ok) {
-        metric('opportunities.lookup', 1, { outcome: auth.outcome });
+        metric('prospects.lookup', 1, { outcome: auth.outcome });
         return Response.json(
           { error: auth.error },
           { status: auth.status, headers: NO_STORE }
         );
       }
 
-      if (!hasModuleAccess(auth.currentUser, 'opportunities')) {
-        metric('opportunities.lookup', 1, { outcome: 'forbidden' });
+      if (!hasModuleAccess(auth.currentUser, 'prospects')) {
+        metric('prospects.lookup', 1, { outcome: 'forbidden' });
         return Response.json(
-          { error: 'Você não tem permissão para acessar o módulo Oportunidades.' },
+          { error: 'Você não tem permissão para acessar o módulo Prospecções.' },
           { status: 403, headers: NO_STORE }
         );
       }
@@ -40,7 +40,7 @@ export default {
       const digits = onlyDigits(rawQuery);
 
       if (!digits || digits.length < 1 || digits.length > 20) {
-        metric('opportunities.lookup', 1, { outcome: 'validation_error' });
+        metric('prospects.lookup', 1, { outcome: 'validation_error' });
         return Response.json(
           { error: 'Informe um ID de empresa ou CNPJ válido para buscar.' },
           { status: 400, headers: NO_STORE }
@@ -60,7 +60,7 @@ export default {
         query: digits,
       });
       if (!lookup.ok) {
-        metric('opportunities.lookup', 1, { outcome: lookup.outcome });
+        metric('prospects.lookup', 1, { outcome: lookup.outcome });
         return Response.json(
           { error: lookup.error },
           { status: lookup.status, headers: NO_STORE }
@@ -69,7 +69,7 @@ export default {
 
       const results = lookup.results;
       if (results.length === 0) {
-        metric('opportunities.lookup', 1, { outcome: 'not_found', mode });
+        metric('prospects.lookup', 1, { outcome: 'not_found', mode });
         return Response.json(
           { query: digits, mode, results: [] },
           { status: 200, headers: NO_STORE }
@@ -83,7 +83,7 @@ export default {
       if (idList.length > 0) {
         const filter = encodeURIComponent(`(${idList.join(',')})`);
         const checkRes = await fetch(
-          `${auth.supabaseUrl}/rest/v1/opportunities?select=id,empresa_id_digits,owner_user_id,created_at&empresa_id_digits=in.${filter}`,
+          `${auth.supabaseUrl}/rest/v1/prospects?select=id,empresa_id_digits,owner_user_id,created_at&empresa_id_digits=in.${filter}`,
           {
             method: 'GET',
             headers: buildUserHeaders(auth.supabaseKey, auth.accessToken),
@@ -106,23 +106,23 @@ export default {
         return {
           ...company,
           already_imported: Boolean(existing),
-          opportunity_id: existing ? existing.id : null,
+          prospect_id: existing ? existing.id : null,
         };
       });
 
-      metric('opportunities.lookup', 1, { outcome: 'hit', mode });
+      metric('prospects.lookup', 1, { outcome: 'hit', mode });
       return Response.json(
         { query: digits, mode, results: enriched },
         { status: 200, headers: NO_STORE }
       );
     } catch {
-      metric('opportunities.lookup', 1, { outcome: 'error' });
+      metric('prospects.lookup', 1, { outcome: 'error' });
       return Response.json(
         { error: 'Erro interno ao consultar a base de empresas.' },
         { status: 500, headers: NO_STORE }
       );
     } finally {
-      metric('opportunities.lookup_duration_ms', performance.now() - startedAt);
+      metric('prospects.lookup_duration_ms', performance.now() - startedAt);
     }
   },
 };
