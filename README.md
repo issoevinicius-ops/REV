@@ -52,8 +52,7 @@ REV/
 │   ├── _lib/
 │   │   ├── auth.js                                    # Helper Zero-Trust (fast-fail JWT + GoTrue + PostgREST paralelo + hasModuleAccess)
 │   │   ├── catalog.js                                 # Lookup exato, status e upsert em lote em public.company_catalog (Zero-Trust server-side)
-│   │   ├── opportunities.js                           # Seletores PostgREST, hidratação de usuários e validadores compartilhados
-│   │   └── sheets.js                                  # Legado (substituído por catalog.js)
+│   │   └── opportunities.js                           # Seletores PostgREST, hidratação de usuários e validadores compartilhados
 │   ├── auth/
 │   │   └── send-otp.js                                # Disparo de OTP restrito à allowlist public.users
 │   ├── catalog/
@@ -97,7 +96,7 @@ REV/
 
 Este repositório é **público**. **Nenhum segredo, token, chave de API, URL compartilhável com token ou e-mail pessoal/corporativo** deve ser versionado no Git.
 
-As credenciais de integração da Vercel com o **Supabase** e a **Google Sheets API v4 (Service Account / GCP)** ficam armazenadas exclusivamente como variáveis criptografadas no projeto `rev` da Vercel (veja o contrato de nomes em [`.env.example`](./.env.example)).
+As credenciais de integração da Vercel com o **Supabase** ficam armazenadas exclusivamente como variáveis criptografadas no projeto `rev` da Vercel (veja o contrato de nomes em [`.env.example`](./.env.example)).
 
 ---
 

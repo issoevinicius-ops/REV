@@ -87,17 +87,18 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
   - Rail módulos/rodapé: ícones de **Oportunidades** e engrenagem `D6` de **Configurações** (`#configuracoes/usuarios`) exibidos dinamicamente conforme `allowed_modules`.
 - **Módulo `Oportunidades` (`#oportunidades`):**
   - Grid responsivo compacto (`minmax(264px, 1fr)`, até 2 chips + `+N`) humanizando os 12 campos da base corporativa (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
-  - Modal **Nova oportunidade** (busca sob demanda por ID ou CNPJ via **Google Sheets API v4 + Service Account**, cache `A2:B` em memória por 5 min + `batchGet`, trava 1× por `empresa_id`, suporte a múltiplos resultados por CNPJ).
+  - Modal **Nova oportunidade** (busca exata por ID ou CNPJ em `public.company_catalog` no Supabase, trava 1× por `empresa_id`, suporte a múltiplos resultados por CNPJ).
   - **Modal Centralizado Amplo de 3 Folhas:** **Folha 1** (`Dados da importação`), **Folha 2** (`Inserções & Trabalho` com **Contatos encontrados** adicionais e **Registrar interação** para `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (`Histórico` em timeline vertical) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
-- **Submódulo `Configurações → Usuários` (`#configuracoes/usuarios`):**
+- **Submódulo `Configurações → Usuários` & `Base de empresas` (`#configuracoes/usuarios` · `#configuracoes/base`):**
   - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS por módulo, com checkboxes de **Módulos de acesso**, coluna **Acesso** e trava anti-auto-remoção de `Configurações`.
+  - Importação de base CSV em lotes (`186.308` empresas carregadas em `public.company_catalog`), com validação no navegador e barra de progresso.
 
 ---
 
 ## 4. Limitações Conhecidas & Débitos Técnicos
 
-1. **Google Sheets API v4 (Service Account) Ativa:**
-   - `GOOGLE_SHEETS_SPREADSHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` configuradas criptografadas na Vercel (`production`, `preview`, `development`) com acesso de leitura à planilha corporativa. Cold index leva ~4s e buscas warm ~330ms.
+1. **Integração Google Sheets Descontinuada e Removida do Código:**
+   - `api/_lib/sheets.js` e as referências em `.env.example` foram removidos do repositório; resta apenas excluir as variáveis legadas (`GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEETS_SPREADSHEET_ID`) no painel da Vercel e revogar/excluir a Service Account no Google Cloud Console.
 2. **SMTP Customizado & `SUPABASE_SECRET_KEY` Configurados:**
    - `SUPABASE_SECRET_KEY` configurada na Vercel e SMTP customizado da Hostinger ativo no Supabase.
 3. **Vercel Deployment Protection (SSO) em `*.vercel.app`:**
