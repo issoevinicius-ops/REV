@@ -75,7 +75,7 @@ export default {
         const body = await request.json().catch(() => null);
         const empresaIdDigits = onlyDigits(body?.empresa_id);
 
-        if (!empresaIdDigits || empresaIdDigits.length < 2 || empresaIdDigits.length > 20) {
+        if (!empresaIdDigits || empresaIdDigits.length < 1 || empresaIdDigits.length > 20) {
           metric('opportunities.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json(
             { error: 'Informe um ID de empresa válido.' },

@@ -39,7 +39,7 @@ export default {
       const explicitMode = (url.searchParams.get('by') || '').trim().toLowerCase();
       const digits = onlyDigits(rawQuery);
 
-      if (!digits || digits.length < 2 || digits.length > 20) {
+      if (!digits || digits.length < 1 || digits.length > 20) {
         metric('opportunities.lookup', 1, { outcome: 'validation_error' });
         return Response.json(
           { error: 'Informe um ID de empresa ou CNPJ válido para buscar.' },
@@ -87,6 +87,7 @@ export default {
           {
             method: 'GET',
             headers: buildUserHeaders(auth.supabaseKey, auth.accessToken),
+            signal: AbortSignal.timeout(10_000),
           }
         );
 

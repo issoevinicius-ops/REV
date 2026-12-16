@@ -176,10 +176,32 @@ companiesImportModule = createCompaniesImportModule({
   apiFetch,
 });
 
-navOpportunitiesBtn.addEventListener('click', () => setActiveRoute('opportunities'));
-userInitialsTopBtn.addEventListener('click', () => setActiveRoute(resolveDefaultRoute()));
-settingsGearBtn.addEventListener('click', () => setActiveRoute('settings', 'users'));
-tabUsersBtn?.addEventListener('click', () => setSettingsTab('users'));
+function canLeaveActiveImport() {
+  if (!companiesImportModule?.isImporting()) return true;
+  return window.confirm(
+    'Uma importação da base de empresas está em andamento. Deseja realmente sair desta tela?'
+  );
+}
+
+navOpportunitiesBtn.addEventListener('click', () => {
+  if (!canLeaveActiveImport()) return;
+  setActiveRoute('opportunities');
+});
+userInitialsTopBtn.addEventListener('click', () => {
+  if (!canLeaveActiveImport()) return;
+  setActiveRoute(resolveDefaultRoute());
+});
+settingsGearBtn.addEventListener('click', () => {
+  if (companiesImportModule?.isImporting()) {
+    setActiveRoute('settings', 'companies');
+    return;
+  }
+  setActiveRoute('settings', 'users');
+});
+tabUsersBtn?.addEventListener('click', () => {
+  if (!canLeaveActiveImport()) return;
+  setSettingsTab('users');
+});
 tabCompaniesBtn?.addEventListener('click', () => setSettingsTab('companies'));
 
 window.addEventListener('hashchange', () => {

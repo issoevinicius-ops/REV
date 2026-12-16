@@ -93,9 +93,21 @@ function parseSingleCsvLine(line, delimiter) {
   return fields;
 }
 
+function decodeSampleBuffer(buffer) {
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    return { encoding: 'utf-8', text };
+  } catch {
+    const text = new TextDecoder('windows-1252').decode(buffer);
+    return { encoding: 'windows-1252', text };
+  }
+}
+
 async function inspectCsvHeader(file) {
-  const headText = (await file.slice(0, 65536).text()).replace(/^\uFEFF/, '');
-  const firstNewline = headText.search(/\r?\n/);
+  const buffer = await file.slice(0, 65536).arrayBuffer();
+  const { encoding, text } = decodeSampleBuffer(buffer);
+  const headText = text.replace(/^\uFEFF/, '');
+  const firstNewline = headText.search(/\r\n|\r|\n/);
   const firstLine = firstNewline === -1 ? headText : headText.slice(0, firstNewline);
 
   if (!firstLine.trim()) {
@@ -121,12 +133,12 @@ async function inspectCsvHeader(file) {
     };
   }
 
-  return { delimiter, columnIndexMap };
+  return { delimiter, encoding, columnIndexMap };
 }
 
-async function* streamCsvRows(file, { delimiter, columnIndexMap, onProgressBytes, signal }) {
+async function* streamCsvRows(file, { delimiter, encoding, columnIndexMap, onProgressBytes, signal }) {
   const reader = file.stream().getReader();
-  const decoder = new TextDecoder('utf-8');
+  const decoder = new TextDecoder(encoding || 'utf-8');
 
   let bytesRead = 0;
   let isFirstRow = true;
@@ -135,6 +147,7 @@ async function* streamCsvRows(file, { delimiter, columnIndexMap, onProgressBytes
   let field = '';
   let currentRow = [];
   let pendingQuoteCheck = false;
+  let skipNextLf = false;
 
   const mapRow = (fields) => {
     const hasAnyValue = fields.some((v) => String(v || '').trim() !== '');
@@ -168,6 +181,11 @@ async function* streamCsvRows(file, { delimiter, columnIndexMap, onProgressBytes
       for (let i = 0; i < chunk.length; i += 1) {
         const ch = chunk[i];
 
+        if (skipNextLf) {
+          skipNextLf = false;
+          if (ch === '\n') continue;
+        }
+
         if (pendingQuoteCheck) {
           pendingQuoteCheck = false;
           if (ch === '"') {
@@ -197,9 +215,10 @@ async function* streamCsvRows(file, { delimiter, columnIndexMap, onProgressBytes
         } else if (ch === delimiter) {
           currentRow.push(field);
           field = '';
-        } else if (ch === '\r') {
-          // Ignore CR, handle LF
-        } else if (ch === '\n') {
+        } else if (ch === '\r' || ch === '\n') {
+          if (ch === '\r') {
+            skipNextLf = true;
+          }
           currentRow.push(field);
           field = '';
           rowNumber += 1;
@@ -233,6 +252,24 @@ async function* streamCsvRows(file, { delimiter, columnIndexMap, onProgressBytes
       // Ignore cancel errors
     }
   }
+}
+
+function waitWithAbort(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
@@ -269,6 +306,17 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
   let isImporting = false;
   let abortController = null;
 
+  async function apiJson(url, options) {
+    const res = await apiFetch(url, options);
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(payload?.error || `Erro HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return payload;
+  }
+
   function showError(message) {
     if (!message) {
       validationErrorEl.textContent = '';
@@ -296,7 +344,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
   async function loadStats(force = false) {
     if (statsLoaded && !force) return;
     try {
-      const data = await apiFetch('/api/catalog/stats');
+      const data = await apiJson('/api/catalog/stats');
       countBadge.textContent = formatNumber(data?.total_companies || 0);
       lastSyncEl.textContent = formatDateTime(data?.last_updated_at);
       statsLoaded = true;
@@ -323,8 +371,9 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
 
     selectedFile = file;
     parsedMeta = inspection;
+    const encodingLabel = inspection.encoding === 'windows-1252' ? 'Windows-1252' : 'UTF-8';
     fileNameEl.textContent = file.name;
-    fileStatsEl.textContent = `${formatBytes(file.size)} · Separador "${inspection.delimiter}" · 12 colunas validadas`;
+    fileStatsEl.textContent = `${formatBytes(file.size)} · ${encodingLabel} · Separador "${inspection.delimiter}" · 12 colunas validadas`;
     setStage('ready');
   }
 
@@ -332,17 +381,19 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     let attempt = 0;
     while (true) {
       try {
-        return await apiFetch('/api/catalog/import', {
+        return await apiJson('/api/catalog/import', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal,
           body: JSON.stringify({ rows }),
         });
       } catch (err) {
-        if (err.name === 'AbortError') throw err;
+        if (err.name === 'AbortError' || signal?.aborted) throw err;
+        const isRetryable = !err.status || err.status === 429 || err.status >= 500;
+        if (!isRetryable) throw err;
         attempt += 1;
         if (attempt > MAX_RETRIES) throw err;
-        await new Promise((r) => setTimeout(r, 450 * attempt));
+        await waitWithAbort(450 * attempt, signal);
       }
     }
   }
@@ -364,6 +415,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     let totalSent = 0;
     let batch = [];
     let cancelled = false;
+    let failed = false;
 
     const updateProgressUI = () => {
       const pct =
@@ -379,6 +431,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     try {
       const rowIterator = streamCsvRows(selectedFile, {
         delimiter: parsedMeta.delimiter,
+        encoding: parsedMeta.encoding,
         columnIndexMap: parsedMeta.columnIndexMap,
         signal: abortController.signal,
         onProgressBytes: (b) => {
@@ -426,6 +479,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
       if (err.name === 'AbortError') {
         cancelled = true;
       } else {
+        failed = true;
         showError(err.message || 'Falha ao enviar lote para a base de empresas.');
       }
     } finally {
@@ -436,7 +490,9 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
 
     resultTitleEl.textContent = cancelled
       ? 'Importação cancelada pelo usuário'
-      : 'Importação concluída';
+      : failed
+        ? `Importação interrompida no lote ${batchNumber}`
+        : 'Importação concluída';
     resUpsertedEl.textContent = formatNumber(totalUpserted);
     resDedupEl.textContent = formatNumber(totalDedup);
     resSkippedEl.textContent = formatNumber(totalSkipped);
@@ -484,6 +540,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
 
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
+    fileInput.value = '';
     if (file) selectFile(file);
   });
 
@@ -496,6 +553,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
 
   return {
     ensureLoaded: () => loadStats(false),
+    isImporting: () => isImporting,
     reset: () => {
       statsLoaded = false;
       abortController?.abort();

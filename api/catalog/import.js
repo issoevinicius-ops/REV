@@ -44,7 +44,21 @@ export default {
         );
       }
 
-      const body = await request.json().catch(() => null);
+      const rawBody = await request.text().catch(() => '');
+      if (!rawBody || Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
+        metric('catalog.import', 1, { outcome: 'payload_too_large' });
+        return Response.json(
+          { error: 'Lote excede o limite máximo permitido (2,5 MB).' },
+          { status: 413, headers: NO_STORE }
+        );
+      }
+
+      let body = null;
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        body = null;
+      }
       const rows = body?.rows;
 
       if (!Array.isArray(rows) || rows.length === 0) {

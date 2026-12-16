@@ -59,7 +59,12 @@ export function buildServiceHeaders(secretKey, extra = {}) {
 }
 
 function sanitizeField(col, rawValue) {
-  const str = typeof rawValue === 'string' ? rawValue.trim() : String(rawValue ?? '').trim();
+  if (rawValue === null || rawValue === undefined || typeof rawValue === 'object') {
+    return null;
+  }
+  const str = (typeof rawValue === 'string' ? rawValue : String(rawValue))
+    .replace(/\u0000/g, '')
+    .trim();
   if (!str) return null;
   const maxLen = LONG_TEXT_COLUMNS.has(col) ? 2000 : 500;
   return str.length > maxLen ? str.slice(0, maxLen) : str;
@@ -81,7 +86,9 @@ export function normalizeCatalogCompany(raw) {
   const empresaCnpjDigits = normalizeCnpjDigits(normalized.empresa_cnpj);
   const rawRowNum = Number(raw.source_row_number);
   const sourceRowNumber =
-    Number.isInteger(rawRowNum) && rawRowNum > 0 ? rawRowNum : null;
+    Number.isInteger(rawRowNum) && rawRowNum > 0 && rawRowNum <= 2_147_483_647
+      ? rawRowNum
+      : null;
 
   return {
     ...normalized,
