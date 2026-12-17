@@ -56,24 +56,42 @@ function waitForIceGathering(pc, timeoutMs = 2000) {
   });
 }
 
-function normalizeWsEventState(msg) {
-  if (!msg || typeof msg !== 'object') return '';
-  const type = String(msg.type || '').toLowerCase();
-  const nestedState = String(
-    msg.data?.state || msg.data?.status || msg.state || msg.status || ''
-  ).toLowerCase();
+function parseWsCallEvent(msg) {
+  if (!msg || typeof msg !== 'object') return null;
 
-  if (type === 'answered' || type === 'connected') return 'connected';
-  if (type === 'ended' || type === 'disconnected' || type === 'hangup') return 'ended';
+  const envelope =
+    msg.data && typeof msg.data === 'object' && !Array.isArray(msg.data) ? msg.data : msg;
+  const content =
+    envelope.content && typeof envelope.content === 'object' ? envelope.content : envelope;
+
+  const type = String(envelope.type || msg.type || '').toLowerCase();
+  const nestedState = String(
+    content.state || content.status || envelope.state || envelope.status || ''
+  ).toLowerCase();
+  const callId =
+    typeof content.callId === 'string' && content.callId.trim()
+      ? content.callId.trim()
+      : typeof msg.callId === 'string' && msg.callId.trim()
+        ? msg.callId.trim()
+        : null;
+
+  if (type === 'ringing') return { state: 'ringing', callId };
+  if (type === 'answered' || type === 'connected') return { state: 'connected', callId };
+  if (type === 'ended' || type === 'disconnected' || type === 'hangup') {
+    return { state: 'ended', callId };
+  }
 
   if (type === 'update' || type === 'status') {
+    if (nestedState === 'ringing') {
+      return { state: 'ringing', callId };
+    }
     if (
       nestedState === 'answered' ||
       nestedState === 'connected' ||
       nestedState === 'active' ||
       nestedState === 'in_call'
     ) {
-      return 'connected';
+      return { state: 'connected', callId };
     }
     if (
       nestedState === 'ended' ||
@@ -83,11 +101,11 @@ function normalizeWsEventState(msg) {
       nestedState === 'completed' ||
       nestedState === 'failed'
     ) {
-      return 'ended';
+      return { state: 'ended', callId };
     }
   }
 
-  return '';
+  return null;
 }
 
 export function createCallModal({ api, onGoToConnected }) {
@@ -375,20 +393,6 @@ export function createCallModal({ api, onGoToConnected }) {
           finishOpen();
           return;
         }
-        state.pingTimer = setInterval(() => {
-          if (state.sessionId !== callSessionId || state.ended) {
-            clearInterval(state.pingTimer);
-            state.pingTimer = null;
-            return;
-          }
-          if (ws.readyState === WebSocket.OPEN) {
-            try {
-              ws.send(JSON.stringify({ type: 'ping' }));
-            } catch {
-              // ignore ping send errors
-            }
-          }
-        }, 25000);
         finishOpen();
       };
 
@@ -400,10 +404,19 @@ export function createCallModal({ api, onGoToConnected }) {
         } catch {
           return;
         }
-        const eventState = normalizeWsEventState(msg);
-        if (eventState === 'connected') {
+        const parsed = parseWsCallEvent(msg);
+        if (!parsed) return;
+        if (state.callId && parsed.callId && parsed.callId !== state.callId) {
+          return;
+        }
+        if (parsed.state === 'ringing') {
+          if (!state.connectedAt) {
+            setStatus('Chamando…', 'is-connecting');
+            if (avatarEl) avatarEl.classList.add('is-ringing');
+          }
+        } else if (parsed.state === 'connected') {
           markConnected(state);
-        } else if (eventState === 'ended') {
+        } else if (parsed.state === 'ended') {
           finalizeCall(state, {
             outcome: state.connectedAt ? 'answered' : 'no_answer',
             skipHangup: true,

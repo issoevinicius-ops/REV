@@ -93,8 +93,11 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
     - Criado [`js/modules/prospects/call.modal.js`](../js/modules/prospects/call.modal.js) (`RTCPeerConnection` + WebSocket GoTo + áudio direto no fone/microfone do navegador, controles **Mudo** e **Encerrar**, cronômetro `Em ligação · MM:SS` disparado no evento de atendimento e registro automático de duração na timeline da Folha 3).
 21. **Autenticação GoTo Connect OAuth 2.0 por Usuário (2026-12-16):**
     - Aplicada migration `20261216213542_create_user_goto_connections_table` criando `public.user_goto_connections` com RLS Zero-Trust (`deny-all` para `anon`/`authenticated`, acesso exclusivo via `SUPABASE_SECRET_KEY`).
-    - Refatorado [`api/_lib/goto.js`](../api/_lib/goto.js) para OAuth 2.0 individual (`authorization_code` + `refresh_token` criptografado em repouso via AES-256-GCM/HKDF, `state` assinado por HMAC-SHA256, cache e single-flight lock por `userId`), com novos endpoints [`api/goto/oauth.js`](../api/goto/oauth.js) (`GET`/`POST`/`DELETE`) e [`api/goto/oauth/callback.js`](../api/goto/oauth/callback.js) + [`js/goto-callback.js`](../js/goto-callback.js).
-    - Adicionada pill **Conectar GoTo / GoTo · Ramal** na toolbar de `Prospecção` e botão **Conectar GoTo** com reconexão e rediscagem automática no Modal de Ligação quando o usuário ainda não vinculou sua conta GoTo.
+    - Refatorado [`api/_lib/goto.js`](../api/_lib/goto.js) para OAuth 2.0 individual (`authorization_code` + `refresh_token` criptografado em repouso via AES-256-GCM/HKDF, `state` assinado por HMAC-SHA256, cache e single-flight lock por `userId`), com novos endpoints [`api/goto/oauth.js`](../api/goto/oauth.js) (`GET`/`POST`/`DELETE`) e [`api/goto/oauth/callback.js`](../api/goto/oauth/callback.js) + [`js/goto-callback.js`](../js/goto-callback.js) + [`css/goto-callback.css`](../css/goto-callback.css).
+    - Movida a pill **Conectar GoTo / GoTo · Ramal** para o canto superior direito (`.topbar-session`), agrupado o contador da fila junto de **Buscar próximo** e adicionado botão **Conectar GoTo** com rediscagem automática no Modal de Ligação.
+22. **Correção de Sinalização WebSocket GoTo no Modal de Ligação (2026-12-17):**
+    - Corrigido o parser em [`js/modules/prospects/call.modal.js`](../js/modules/prospects/call.modal.js) (`parseWsCallEvent`) para ler o envelope real do Notification Channel GoTo (`msg.data.type` e `msg.data.content.callId`) nos eventos `ringing`, `answered` (iniciando `Em ligação · MM:SS`) e `ended` (encerrando o modal e registrando duração na timeline).
+    - Removido o envio manual de `{"type":"ping"}` no WebSocket que era rejeitado pelo servidor GoTo com HTTP `400` (`REQUEST_DECODING_ERROR`).
 
 ---
 
