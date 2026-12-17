@@ -672,6 +672,8 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
     e.preventDefault();
     if (!activeOpportunity || isSavingTicket) return;
 
+    const targetId = activeOpportunity.id;
+    const sessionId = drawerSessionId;
     const rawNumber = ticketNumberInput.value.trim().replace(/^#+/, '').trim();
     if (!/^[0-9]{1,30}$/.test(rawNumber)) {
       setStatus('Informe um número de ticket válido (apenas dígitos).', true);
@@ -691,18 +693,23 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
     setStatus('');
 
     try {
-      const ticket = await api.createTicket(activeOpportunity.id, {
+      const ticket = await api.createTicket(targetId, {
         ticket_number: rawNumber,
         note: ticketNoteInput.value.trim() || null,
       });
 
+      if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) {
+        return;
+      }
+
       ticketsCache = [ticket, ...ticketsCache];
       renderTickets();
       toggleTicketForm(false);
-      onTicketsChanged?.(activeOpportunity.id, ticketsCache);
+      onTicketsChanged?.(targetId, ticketsCache);
       setStatus(`Ticket #${rawNumber} adicionado ao monitoramento.`);
-      refreshDetails(activeOpportunity.id);
+      refreshDetails(targetId);
     } catch (err) {
+      if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) return;
       setStatus(err.message || 'Erro ao adicionar ticket.', true);
     } finally {
       isSavingTicket = false;
@@ -741,22 +748,28 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
       const ticketId = Number(toggleTicketBtn.dataset.toggleTicketId);
       const nextStatus = toggleTicketBtn.dataset.nextStatus;
       if (!ticketId || !nextStatus) return;
+      const targetId = activeOpportunity.id;
+      const sessionId = drawerSessionId;
       toggleTicketBtn.disabled = true;
       try {
-        const updated = await api.updateTicket(activeOpportunity.id, {
+        const updated = await api.updateTicket(targetId, {
           ticket_id: ticketId,
           status: nextStatus,
         });
+        if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) {
+          return;
+        }
         ticketsCache = ticketsCache.map((t) => (t.id === ticketId ? updated : t));
         renderTickets();
-        onTicketsChanged?.(activeOpportunity.id, ticketsCache);
+        onTicketsChanged?.(targetId, ticketsCache);
         setStatus(
           nextStatus === 'closed'
             ? `Ticket #${updated.ticket_number} marcado como encerrado.`
             : `Monitoramento do ticket #${updated.ticket_number} reaberto.`
         );
-        refreshDetails(activeOpportunity.id);
+        refreshDetails(targetId);
       } catch (err) {
+        if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) return;
         toggleTicketBtn.disabled = false;
         setStatus(err.message || 'Erro ao atualizar ticket.', true);
       }
@@ -767,15 +780,21 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
     if (delTicketBtn && activeOpportunity) {
       const ticketId = Number(delTicketBtn.dataset.deleteTicketId);
       if (!ticketId) return;
+      const targetId = activeOpportunity.id;
+      const sessionId = drawerSessionId;
       delTicketBtn.disabled = true;
       try {
-        await api.deleteTicket(activeOpportunity.id, ticketId);
+        await api.deleteTicket(targetId, ticketId);
+        if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) {
+          return;
+        }
         ticketsCache = ticketsCache.filter((t) => t.id !== ticketId);
         renderTickets();
-        onTicketsChanged?.(activeOpportunity.id, ticketsCache);
+        onTicketsChanged?.(targetId, ticketsCache);
         setStatus('Ticket removido.');
-        refreshDetails(activeOpportunity.id);
+        refreshDetails(targetId);
       } catch (err) {
+        if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) return;
         delTicketBtn.disabled = false;
         setStatus(err.message || 'Erro ao remover ticket.', true);
       }

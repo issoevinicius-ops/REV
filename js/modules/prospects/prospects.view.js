@@ -468,7 +468,7 @@ export function createProspectsModule({
       gridContainer.innerHTML = `
         <div class="opp-empty-state is-compact">
           <h2 class="opp-empty-title">Nenhum resultado para “${escapeHtml(searchQuery)}”</h2>
-          <p class="opp-empty-copy">Tente buscar por outro nome, cidade, CNPJ ou ID.</p>
+          <p class="opp-empty-copy">Tente buscar por outro nome, cidade, CNPJ, ID ou ticket.</p>
         </div>
       `;
       return;
