@@ -11,7 +11,6 @@ import {
   parseLogistics,
   parseStores,
 } from './dictionary.js';
-import { createCallModal } from './call.modal.js';
 
 const COPY_ICON_SVG = `
   <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -97,7 +96,7 @@ function buildWhatsAppUrl(phone) {
   return `https://wa.me/${withCountry}`;
 }
 
-export function createOpportunityDrawer({ api, getUsers, onUpdated, onGoToConnected }) {
+export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall }) {
   const backdrop = document.getElementById('opp-drawer-backdrop');
   const modalEl = backdrop.querySelector('.opp-modal');
   const closeBtn = document.getElementById('close-opp-drawer-btn');
@@ -147,8 +146,6 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onGoToConnec
   let isSavingContact = false;
   let isSavingInteraction = false;
   let drawerSessionId = 0;
-
-  const callModal = createCallModal({ api, onGoToConnected });
 
   function setStatus(text, options = false) {
     const isError = typeof options === 'boolean' ? options : Boolean(options?.error);
@@ -500,10 +497,6 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onGoToConnec
   });
 
   document.addEventListener('keydown', (e) => {
-    const callBackdrop = document.getElementById('call-modal-backdrop');
-    if (callBackdrop && !callBackdrop.classList.contains('is-hidden')) {
-      return;
-    }
     if (e.key === 'Escape' && !backdrop.classList.contains('is-hidden')) {
       close();
     }
@@ -534,30 +527,15 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onGoToConnec
     const phone = btn.dataset.callPhone || '';
     if (!phone) return;
 
-    const sessionId = drawerSessionId;
     const targetProspectId = activeOpportunity.id;
     const contactName = btn.dataset.callName || '';
     const companyName = humanizeCompanyName(activeOpportunity.empresa_nome) || '';
 
-    callModal.startCall({
+    onStartCall?.({
       prospectId: targetProspectId,
       phone,
       contactName,
       companyName,
-      onInteractionLogged: (interaction) => {
-        if (
-          !interaction ||
-          sessionId !== drawerSessionId ||
-          activeOpportunity?.id !== targetProspectId
-        ) {
-          return;
-        }
-        const exists = interactionsCache.some((item) => item.id === interaction.id);
-        if (!exists) {
-          interactionsCache = [interaction, ...interactionsCache];
-          renderTimeline({ isLoading: false });
-        }
-      },
     });
   }
 
@@ -722,6 +700,14 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onGoToConnec
   return {
     open,
     close,
+    appendInteractionIfOpen: (prospectId, interaction) => {
+      if (!interaction || activeOpportunity?.id !== prospectId) return;
+      const exists = interactionsCache.some((item) => item.id === interaction.id);
+      if (!exists) {
+        interactionsCache = [interaction, ...interactionsCache];
+        renderTimeline({ isLoading: false });
+      }
+    },
     refreshUsers: () => {
       if (activeOpportunity) {
         populateOwnerSelect(activeOpportunity.owner_user_id);

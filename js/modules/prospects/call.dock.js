@@ -108,12 +108,13 @@ function parseWsCallEvent(msg) {
   return null;
 }
 
-export function createCallModal({ api, onGoToConnected }) {
-  const backdrop = document.getElementById('call-modal-backdrop');
+export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
+  const dockEl = document.getElementById('call-dock');
   const avatarEl = document.getElementById('call-modal-avatar');
   const contactNameEl = document.getElementById('call-modal-contact-name');
   const phoneEl = document.getElementById('call-modal-phone');
   const statusEl = document.getElementById('call-modal-status');
+  const popoverEl = document.getElementById('call-popover');
   const errorEl = document.getElementById('call-modal-error');
   const muteBtn = document.getElementById('call-mute-btn');
   const hangupBtn = document.getElementById('call-hangup-btn');
@@ -124,7 +125,6 @@ export function createCallModal({ api, onGoToConnected }) {
 
   const micOnIcon = muteBtn?.querySelector('.icon-mic-on');
   const micOffIcon = muteBtn?.querySelector('.icon-mic-off');
-  const muteLabelEl = muteBtn?.querySelector('.call-control-label');
 
   let callSessionId = 0;
   let activeState = null;
@@ -135,7 +135,7 @@ export function createCallModal({ api, onGoToConnected }) {
     if (!statusEl) return;
     statusEl.setAttribute('aria-live', pillClass === 'is-active' ? 'off' : 'polite');
     statusEl.textContent = text;
-    statusEl.className = `call-status-pill ${pillClass}`;
+    statusEl.className = `call-pill-status ${pillClass}`;
   }
 
   function showError(message, { showConnectGoTo = false } = {}) {
@@ -144,7 +144,9 @@ export function createCallModal({ api, onGoToConnected }) {
       errorEl.classList.remove('is-hidden');
     }
     setStatus(showConnectGoTo ? 'GoTo não conectado' : 'Falha na ligação', 'is-error');
-    if (avatarEl) avatarEl.classList.remove('is-ringing');
+    if (avatarEl) {
+      avatarEl.classList.remove('is-ringing', 'is-active');
+    }
     if (muteBtn) muteBtn.disabled = true;
     if (hangupBtn) hangupBtn.disabled = true;
     if (connectGoToBtn) {
@@ -153,11 +155,7 @@ export function createCallModal({ api, onGoToConnected }) {
       connectGoToBtn.classList.toggle('is-hidden', !showConnectGoTo);
     }
     if (closeWrap) closeWrap.classList.remove('is-hidden');
-    if (showConnectGoTo) {
-      connectGoToBtn?.focus?.();
-    } else {
-      closeBtn?.focus?.();
-    }
+    if (popoverEl) popoverEl.classList.remove('is-hidden');
   }
 
   function clearError() {
@@ -165,15 +163,16 @@ export function createCallModal({ api, onGoToConnected }) {
       errorEl.textContent = '';
       errorEl.classList.add('is-hidden');
     }
+    if (popoverEl) popoverEl.classList.add('is-hidden');
   }
 
   function setMutedUI(muted) {
     if (!muteBtn) return;
     muteBtn.classList.toggle('is-muted', muted);
     muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    muteBtn.setAttribute('title', muted ? 'Silenciado (clique para ativar)' : 'Mudo');
     if (micOnIcon) micOnIcon.classList.toggle('is-hidden', muted);
     if (micOffIcon) micOffIcon.classList.toggle('is-hidden', !muted);
-    if (muteLabelEl) muteLabelEl.textContent = muted ? 'Silenciado' : 'Mudo';
   }
 
   function cleanupMediaAndTimers(state) {
@@ -192,11 +191,6 @@ export function createCallModal({ api, onGoToConnected }) {
     if (state.cancelWsOpen) {
       state.cancelWsOpen();
       state.cancelWsOpen = null;
-    }
-
-    if (state.pingTimer) {
-      clearInterval(state.pingTimer);
-      state.pingTimer = null;
     }
 
     if (state.durationTimer) {
@@ -245,22 +239,23 @@ export function createCallModal({ api, onGoToConnected }) {
     }
   }
 
-  function hideModal() {
+  function hideDock() {
     callSessionId += 1;
     if (activeState) {
       cleanupMediaAndTimers(activeState);
       activeState = null;
     }
-    if (avatarEl) avatarEl.classList.remove('is-ringing');
+    if (avatarEl) avatarEl.classList.remove('is-ringing', 'is-active');
     clearError();
     if (connectGoToBtn) connectGoToBtn.classList.add('is-hidden');
     if (closeWrap) closeWrap.classList.add('is-hidden');
-    if (backdrop) backdrop.classList.add('is-hidden');
+    if (dockEl) dockEl.classList.add('is-hidden');
+    document.body.classList.remove('has-active-call');
     lastCallParams = null;
 
     const focusTarget = previousFocusEl;
     previousFocusEl = null;
-    if (focusTarget?.isConnected) {
+    if (dockEl?.contains(document.activeElement) && focusTarget?.isConnected) {
       focusTarget.focus?.();
     }
   }
@@ -270,7 +265,10 @@ export function createCallModal({ api, onGoToConnected }) {
       return;
     }
     state.connectedAt = Date.now();
-    if (avatarEl) avatarEl.classList.remove('is-ringing');
+    if (avatarEl) {
+      avatarEl.classList.remove('is-ringing');
+      avatarEl.classList.add('is-active');
+    }
     setStatus('Em ligação · 00:00', 'is-active');
 
     state.durationTimer = setInterval(() => {
@@ -297,7 +295,7 @@ export function createCallModal({ api, onGoToConnected }) {
 
     if (hangupBtn) hangupBtn.disabled = true;
     if (muteBtn) muteBtn.disabled = true;
-    if (avatarEl) avatarEl.classList.remove('is-ringing');
+    if (avatarEl) avatarEl.classList.remove('is-ringing', 'is-active');
 
     cleanupMediaAndTimers(state);
 
@@ -328,10 +326,10 @@ export function createCallModal({ api, onGoToConnected }) {
           outcome: finalOutcome,
         });
         if (state.sessionId === callSessionId && logResult?.interaction) {
-          state.onInteractionLogged?.(logResult.interaction);
+          onInteractionLogged?.(state.prospectId, logResult.interaction);
         }
       } catch {
-        // Timeline logging failure should not block closing the call modal
+        // Timeline logging failure should not block closing the call dock
       }
     }
 
@@ -342,7 +340,7 @@ export function createCallModal({ api, onGoToConnected }) {
       return;
     }
 
-    hideModal();
+    hideDock();
   }
 
   function openWebSocket(channelUrl, state) {
@@ -436,16 +434,18 @@ export function createCallModal({ api, onGoToConnected }) {
           state.wsOpenTimer = null;
         }
         state.cancelWsOpen = null;
-        if (state.pingTimer) {
-          clearInterval(state.pingTimer);
-          state.pingTimer = null;
-        }
       };
     });
   }
 
-  async function startCall({ prospectId, phone, contactName, companyName, onInteractionLogged }) {
-    lastCallParams = { prospectId, phone, contactName, companyName, onInteractionLogged };
+  async function startCall({ prospectId, phone, contactName, companyName }) {
+    if (activeState && !activeState.ended) {
+      await finalizeCall(activeState, {
+        outcome: activeState.connectedAt ? 'answered' : 'cancelled',
+      });
+    }
+
+    lastCallParams = { prospectId, phone, contactName, companyName };
     const sessionId = ++callSessionId;
     if (activeState) {
       cleanupMediaAndTimers(activeState);
@@ -459,7 +459,6 @@ export function createCallModal({ api, onGoToConnected }) {
       phone: String(phone || '').trim(),
       contactName: (contactName || '').trim(),
       companyName: (companyName || '').trim(),
-      onInteractionLogged,
       deviceId: getOrCreateDeviceId(),
       callId: null,
       callInitiated: false,
@@ -470,7 +469,6 @@ export function createCallModal({ api, onGoToConnected }) {
       localStream: null,
       ws: null,
       pc: null,
-      pingTimer: null,
       durationTimer: null,
       wsOpenTimer: null,
       cancelWsOpen: null,
@@ -478,13 +476,13 @@ export function createCallModal({ api, onGoToConnected }) {
     };
     activeState = state;
 
-    if (!backdrop || backdrop.classList.contains('is-hidden')) {
+    if (!dockEl || dockEl.classList.contains('is-hidden')) {
       previousFocusEl = document.activeElement;
     }
 
     if (avatarEl) {
       avatarEl.textContent = getDisplayInitials(displayName);
-      avatarEl.classList.remove('is-ringing');
+      avatarEl.classList.remove('is-ringing', 'is-active');
     }
     if (contactNameEl) contactNameEl.textContent = displayName;
     if (phoneEl) phoneEl.textContent = state.phone;
@@ -496,12 +494,14 @@ export function createCallModal({ api, onGoToConnected }) {
     if (hangupBtn) hangupBtn.disabled = false;
     setStatus('Solicitando microfone…', 'is-connecting');
 
-    if (backdrop) backdrop.classList.remove('is-hidden');
-    hangupBtn?.focus?.();
+    if (dockEl) dockEl.classList.remove('is-hidden');
+    document.body.classList.add('has-active-call');
 
     if (!navigator.mediaDevices?.getUserMedia || typeof window.RTCPeerConnection !== 'function') {
       state.ended = true;
-      showError('Seu navegador não oferece suporte a chamadas WebRTC (microfone ou RTCPeerConnection indisponível).');
+      showError(
+        'Seu navegador não oferece suporte a chamadas WebRTC (microfone ou RTCPeerConnection indisponível).'
+      );
       return;
     }
 
@@ -659,7 +659,7 @@ export function createCallModal({ api, onGoToConnected }) {
           startCall(lastCallParams);
           return;
         }
-        hideModal();
+        hideDock();
         return;
       }
       showError('Autorização GoTo não concluída. Clique em Conectar GoTo para tentar novamente.', {
@@ -673,28 +673,29 @@ export function createCallModal({ api, onGoToConnected }) {
   });
 
   closeBtn?.addEventListener('click', () => {
-    hideModal();
+    hideDock();
   });
 
-  backdrop?.addEventListener('click', (e) => {
-    if (e.target === backdrop && activeState?.ended) {
-      hideModal();
+  dockEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activeState?.ended) {
+      e.stopPropagation();
+      hideDock();
     }
   });
 
-  document.addEventListener('keydown', (e) => {
-    if (
-      e.key === 'Escape' &&
-      backdrop &&
-      !backdrop.classList.contains('is-hidden') &&
-      activeState?.ended
-    ) {
-      hideModal();
+  function forceHangup() {
+    if (activeState && !activeState.ended) {
+      finalizeCall(activeState, {
+        outcome: activeState.connectedAt ? 'answered' : 'cancelled',
+      }).catch(() => hideDock());
+    } else {
+      hideDock();
     }
-  });
+  }
 
   return {
     startCall,
-    close: hideModal,
+    close: hideDock,
+    forceHangup,
   };
 }

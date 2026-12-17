@@ -98,6 +98,9 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 22. **Correção de Sinalização WebSocket GoTo no Modal de Ligação (2026-12-17):**
     - Corrigido o parser em [`js/modules/prospects/call.modal.js`](../js/modules/prospects/call.modal.js) (`parseWsCallEvent`) para ler o envelope real do Notification Channel GoTo (`msg.data.type` e `msg.data.content.callId`) nos eventos `ringing`, `answered` (iniciando `Em ligação · MM:SS`) e `ended` (encerrando o modal e registrando duração na timeline).
     - Removido o envio manual de `{"type":"ping"}` no WebSocket que era rejeitado pelo servidor GoTo com HTTP `400` (`REQUEST_DECODING_ERROR`).
+23. **Pílula Flutuante Não-Bloqueante de Ligação — Estilo Dynamic Island (2026-12-17):**
+    - Substituído o modal bloqueante (`#call-modal-backdrop`) por pílula flutuante não-bloqueante no centro superior ([`#call-dock`](../index.html), [`css/prospects.css`](../css/prospects.css)) com popover anexado apenas para erros/ações (`Conectar GoTo` / `Fechar`).
+    - Desacoplado o ciclo de vida da chamada para [`js/modules/prospects/call.dock.js`](../js/modules/prospects/call.dock.js) (instanciado em [`prospects.view.js`](../js/modules/prospects/prospects.view.js)), permitindo navegar nas 3 folhas, anotar na Folha 2, fechar ou trocar de prospect durante a ligação sem interromper áudio, cronômetro ou registro na timeline do `prospectId` original.
 
 ---
 

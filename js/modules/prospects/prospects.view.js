@@ -12,6 +12,7 @@ import {
 import { createProspectsApi } from './prospects.api.js';
 import { createCaptureModal } from './capture.modal.js';
 import { createOpportunityDrawer } from './prospect.drawer.js';
+import { createCallDock } from './call.dock.js';
 import { openGoToOAuthPopup } from './goto.oauth.js';
 
 const PULL_NEXT_ICON_SVG = `
@@ -83,10 +84,20 @@ export function createProspectsModule({
     }
   }
 
-  const drawer = createOpportunityDrawer({
+  let drawer = null;
+
+  const callDock = createCallDock({
+    api,
+    onGoToConnected: (status) => updateGoToPill(status),
+    onInteractionLogged: (prospectId, interaction) => {
+      drawer?.appendInteractionIfOpen(prospectId, interaction);
+    },
+  });
+
+  drawer = createOpportunityDrawer({
     api,
     getUsers,
-    onGoToConnected: (status) => updateGoToPill(status),
+    onStartCall: (params) => callDock.startCall(params),
     onUpdated: (updated) => {
       opportunitiesCache = opportunitiesCache.map((item) =>
         item.id === updated.id ? updated : item
@@ -541,6 +552,7 @@ export function createProspectsModule({
     }
     captureModal.close();
     drawer.close();
+    callDock.forceHangup();
   }
 
   return {
