@@ -1,6 +1,6 @@
 # Rev — Arquitetura Técnica (`ARCHITECTURE.md`)
 
-> **Última atualização:** 2026-12-16
+> **Última atualização:** 2026-12-17
 
 ---
 
@@ -12,18 +12,18 @@ O **Rev** adota uma arquitetura enxuta, Zero-Trust, de baixa latência na Améri
 flowchart LR
   User["Navegador do Usuário"] -->|"HTTPS (Static + CSP/SRI)"| VercelCDN["Vercel Edge CDN\n(index.html, css/*, js/*)"]
   User -->|"OTP / Sessão\n(Publishable Key)"| GoTrue["Supabase Auth (GoTrue)\nEmail OTP 6–8 dígitos"]
-  User -->|"WebRTC Audio + WSS\n(wss://*.jive.com · wss://*.goto.com)"| GoTo["GoTo Connect\n(WebRTC / OAuth / Calls v2)"]
+  User -->|"WebRTC Audio + WSS\n(wss://*.jive.com · wss://*.goto.com)"| GoTo["GoTo Connect\n(WebRTC / OAuth 2.0 / Calls v2)"]
   User -->|"Bearer JWT\n/api/auth/* · /api/session · /api/users · /api/catalog · /api/prospect-queue · /api/prospects* · /api/goto/*"| VercelFn["Vercel Functions (Node.js)\nRegião gru1"]
-  VercelFn -->|"OAuth PAT + REST\n(GOTO_CLIENT_ID / SECRET / PAT)"| GoTo
+  VercelFn -->|"OAuth 2.0 + REST\n(GOTO_CLIENT_ID / SECRET)"| GoTo
   VercelFn -->|"Promise.all: /auth/v1/user + /rest/v1/*\n(JWT do usuário · RLS Zero-Trust)"| Supabase["Supabase PostgreSQL 17\nProjeto REV · Região sa-east-1"]
-  VercelFn -->|"SUPABASE_SECRET_KEY pós-AuthZ\nLookup, Upsert, Fila & Claim RPC"| Catalog["public.company_catalog\npublic.prospect_queue\n(RLS deny-all para anon/authenticated)"]
+  VercelFn -->|"SUPABASE_SECRET_KEY pós-AuthZ\nLookup, Upsert, Fila, Claim RPC & GoTo OAuth"| Catalog["public.company_catalog\npublic.prospect_queue\npublic.user_goto_connections\n(RLS deny-all)"]
   GitHub["GitHub\nissoevinicius-ops/REV (main)"] -->|"Auto Deploy on Push"| VercelCDN
   GitHub -->|"Auto Deploy on Push"| VercelFn
 ```
 
 ### Princípios Arquiteturais
 - **Proximidade geográfica:** Vercel Functions pinadas em **`gru1` (São Paulo)** via [`vercel.json`](../vercel.json), falando diretamente com o Supabase em **`sa-east-1` (São Paulo)**.
-- **Fronteira de credenciais no servidor:** o navegador recebe apenas `SUPABASE_URL` e a chave pública (`SUPABASE_PUBLISHABLE_KEY`) via `GET /api/auth-config`. `SUPABASE_SECRET_KEY` fica **exclusivamente** no servidor em `/api/auth/send-otp`, [`api/_lib/catalog.js`](../api/_lib/catalog.js) e [`api/_lib/prospect-queue.js`](../api/_lib/prospect-queue.js) (acessando `public.company_catalog` e `public.prospect_queue` somente após verificação de JWT + `hasModuleAccess`). As credenciais GoTo (`GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_PAT`) e o `access_token` OAuth ficam **exclusivamente** em [`api/_lib/goto.js`](../api/_lib/goto.js), nunca sendo enviados ao navegador. Todas as demais operações de dados em `/api/users`, `/api/session` e `/api/prospects/*` usam o **JWT do próprio usuário** sob RLS.
+- **Fronteira de credenciais no servidor:** o navegador recebe apenas `SUPABASE_URL` e a chave pública (`SUPABASE_PUBLISHABLE_KEY`) via `GET /api/auth-config`. `SUPABASE_SECRET_KEY` fica **exclusivamente** no servidor em `/api/auth/send-otp`, [`api/_lib/catalog.js`](../api/_lib/catalog.js), [`api/_lib/prospect-queue.js`](../api/_lib/prospect-queue.js) e [`api/_lib/goto.js`](../api/_lib/goto.js) (acessando tabelas `deny-all` somente após verificação de JWT + `hasModuleAccess` ou `state` HMAC). As credenciais GoTo (`GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`, `GOTO_TOKEN_ENCRYPTION_KEY`) e os tokens OAuth criptografados por usuário ficam **exclusivamente** no servidor. Todas as demais operações de dados em `/api/users`, `/api/session` e `/api/prospects/*` usam o **JWT do próprio usuário** sob RLS.
 - **Zero build step no frontend:** HTML, CSS e ES Modules nativos (`<script type="module">` para `js/main.js` + `<script defer>` com SRI `sha384` para `@supabase/supabase-js`) entregues direto pela CDN da Vercel com Security Headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
 
 ---
@@ -34,14 +34,14 @@ Arquivos principais:
 
 | Arquivo | Responsabilidade |
 |---|---|
-| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + e-mail/Sair), módulo **Prospecção**, módulo `Configurações → Usuários` + `Base de empresas` + `Lista de prospecção`, `#no-modules-state`, modal de captura 1×, **Modal Centralizado de 3 Folhas** e **Modal de Ligação WebRTC**. |
-| [`styles.css`](../styles.css) + [`css/prospects.css`](../css/prospects.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, checkboxes/pills de módulos, dropzone/progresso CSV, grid compacto de cartões de Prospecção, modal de lookup, Modal Centralizado de 3 Folhas, Modal de Ligação WebRTC e timeline vertical). |
-| [`js/main.js`](../js/main.js) | Entrypoint `<script type="module">` conectando Auth, API client, visibilidade do rail por `allowed_modules`, roteamento por hash (`#prospeccao`, `#configuracoes/usuarios`, `#configuracoes/base`, `#configuracoes/lista` e fallback `#no-modules-state`) e módulos. |
+| [`index.html`](../index.html) | Auth Gate (Email → OTP), shell com rail fixo (`80px`), topbar contextual (nome do módulo ativo + pill **Conectar GoTo** + e-mail/Sair), módulo **Prospecção**, módulo `Configurações → Usuários` + `Base de empresas` + `Lista de prospecção`, `#no-modules-state`, modal de captura 1×, **Modal Centralizado de 3 Folhas** e **Pílula Flutuante de Ligação (`#call-dock`)**. |
+| [`styles.css`](../styles.css) + [`css/prospects.css`](../css/prospects.css) + [`css/goto-callback.css`](../css/goto-callback.css) | Design System **Apple HIG × Google Material 3** em modo **Light-only** (tokens CSS, Auth Gate, checkboxes/pills de módulos, dropzone/progresso CSV, grid compacto de cartões de Prospecção, modal de lookup, Modal Centralizado de 3 Folhas, pílula flutuante *Dynamic Island* de ligação WebRTC, timeline vertical e janela de callback OAuth). |
+| [`js/main.js`](../js/main.js) + [`js/goto-callback.js`](../js/goto-callback.js) | Entrypoint `<script type="module">` conectando Auth, API client, visibilidade do rail por `allowed_modules` e roteamento por hash; + script CSP-safe de `postMessage` do callback OAuth GoTo. |
 | [`js/core/`](../js/core/) | `auth.js` (Auth Gate + SWR config), `api.js` (`apiFetch` com Bearer JWT), `dom.js` (`escapeHtml`, `getInitials`, `copyToClipboard`) e `csv.js` (parser CSV RFC-4180 streaming compartilhado). |
 | [`js/modules/users/users.view.js`](../js/modules/users/users.view.js) | Submódulo `Configurações → Usuários` (CRUD autenticado com checkboxes de `allowed_modules`, pills de acesso e trava visual no próprio usuário). |
 | [`js/modules/companies/companies-import.view.js`](../js/modules/companies/companies-import.view.js) | Submódulo `Configurações → Base de empresas` (validação de cabeçalho, parser CSV RFC-4180 em streaming no navegador e envio em lotes de 1.000 linhas com retry e cancelamento). |
 | [`js/modules/prospect-list/prospect-list-import.view.js`](../js/modules/prospect-list/prospect-list-import.view.js) | Submódulo `Configurações → Lista de prospecção` (importação CSV em lotes com deduplicação entre lotes, substituição da fila pendente anterior e preservação do histórico já puxado). |
-| [`js/modules/prospects/`](../js/modules/prospects/) | `dictionary.js` (humanização dos 12 campos da base + deduplicação de contatos), `prospects.api.js`, `prospects.view.js` (grid compacto sem estágios + botão **Buscar próximo** atômico da fila), `capture.modal.js` (busca por ID/CNPJ com múltiplos resultados), `call.dock.js` (pílula flutuante não-bloqueante no centro superior estilo *Dynamic Island* com WebRTC + WebSocket GoTo, Mudo, Encerrar e cronômetro) e `prospect.drawer.js` (Modal Centralizado de 3 Folhas). |
+| [`js/modules/prospects/`](../js/modules/prospects/) | `dictionary.js` (humanização dos 12 campos da base + deduplicação de contatos), `prospects.api.js`, `prospects.view.js` (grid compacto sem estágios + botão **Buscar próximo** atômico da fila + status GoTo na topbar), `capture.modal.js` (busca por ID/CNPJ com múltiplos resultados), `goto.oauth.js` (popup OAuth 2.0 por usuário), `call.dock.js` (pílula flutuante não-bloqueante no centro superior estilo *Dynamic Island* com WebRTC + WebSocket GoTo, Mudo, Encerrar e cronômetro) e `prospect.drawer.js` (Modal Centralizado de 3 Folhas). |
 
 ---
 
@@ -91,6 +91,8 @@ Instrumentado via `@vercel/functions` (`4.0.0`, pinado em [`package.json`](../pa
 - `prospects.operations` / `prospects.duration_ms`
 - `goto.call` / `goto.call_duration_ms`
 - `goto.webrtc` / `goto.webrtc_duration_ms`
+- `goto.oauth` / `goto.oauth_duration_ms`
+- `goto.oauth_callback` / `goto.oauth_callback_duration_ms`
 
 ---
 
@@ -120,9 +122,14 @@ Definida em [`20261216131235_create_company_catalog_table.sql`](../supabase/migr
 
 ### Tabela `public.prospect_queue` & RPCs Atômicas
 Definidas em [`20261216173744_create_prospect_queue_and_claim_rpc.sql`](../supabase/migrations/20261216173744_create_prospect_queue_and_claim_rpc.sql) e endurecidas em [`20261216174419_harden_prospect_queue_rpc.sql`](../supabase/migrations/20261216174419_harden_prospect_queue_rpc.sql):
-- Fila FIFO de prospecção com os mesmos 12 campos do CSV, `status` (`'pending' | 'pulled' | 'skipped'`), índice único parcial em `empresa_id_digits` (`WHERE status = 'pending'`) e índice FIFO parcial (`source_row_number ASC NULLS LAST, id ASC`).
+- Fila FIFO de prospecção com os mesmos 12 campos do CSV, `status` (`'pending' | 'pulled' | 'skipped'`), índice único parcial em `empresa_id_digits` (`WHERE status = 'pending'`), índice FIFO parcial (`source_row_number ASC NULLS LAST, id ASC`).
 - **RLS Zero-Trust (`deny-all`):** acesso exclusivo via `service_role` em [`api/_lib/prospect-queue.js`](../api/_lib/prospect-queue.js).
 - **RPCs (`SECURITY DEFINER`, `SET search_path = ''`, restritas a `service_role`):** `public.import_prospect_queue_batch` (substituição transacional da fila pendente + insert idempotente) e `public.claim_next_prospect(p_user_id)` (`FOR UPDATE SKIP LOCKED` + filtro `NOT EXISTS` em `public.prospects`).
+
+### Tabela `public.user_goto_connections`
+Definida em [`20261216213542_create_user_goto_connections_table.sql`](../supabase/migrations/20261216213542_create_user_goto_connections_table.sql):
+- Armazena a conexão OAuth 2.0 GoTo Connect individual de cada usuário (`user_id` PK FK `ON DELETE CASCADE`, `encrypted_refresh_token`, `encrypted_access_token`, `access_token_expires_at`, `primary_line_id`, `primary_line_number`, `primary_line_name`, `organization_id`).
+- **RLS Zero-Trust (`deny-all`):** `anon`, `PUBLIC` e `authenticated` revogados; acesso exclusivo via `SUPABASE_SECRET_KEY` em [`api/_lib/goto.js`](../api/_lib/goto.js), com tokens criptografados em repouso via `AES-256-GCM` + `HKDF`.
 
 ---
 

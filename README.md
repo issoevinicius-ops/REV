@@ -38,28 +38,32 @@ Aplicação web SaaS construída com estética refinada inspirada nas diretrizes
 
 ```text
 REV/
-├── index.html                                         # Auth Gate (Email OTP), rail 80px, Prospecção, Usuários, Base de empresas, Lista de prospecção, Modal de 3 folhas, Modal WebRTC e #no-modules-state
+├── index.html                                         # Auth Gate (Email OTP), rail 80px, Prospecção, Usuários, Base de empresas, Lista de prospecção, Modal de 3 folhas, Pílula de ligação (#call-dock) e #no-modules-state
 ├── styles.css                                         # Design System Apple HIG × Google Material 3 (Light-only, checkboxes, pills, CSV dropzone e empty states)
 ├── css/
-│   └── prospects.css                                  # Estilos do módulo Prospecção (cartões compactos, modal de busca, modal centralizado de 3 folhas, modal de ligação WebRTC e timeline)
+│   ├── goto-callback.css                              # Estilos CSP-safe da janela de callback OAuth 2.0 do GoTo Connect
+│   └── prospects.css                                  # Estilos do módulo Prospecção (cartões compactos, modal de busca, modal centralizado de 3 folhas, pílula flutuante WebRTC e timeline)
 ├── js/
 │   ├── main.js                                        # Entrypoint ES Module (auth, roteamento por hash e visibilidade dinâmica por allowed_modules)
+│   ├── goto-callback.js                               # Script CSP-safe de comunicação postMessage do popup OAuth GoTo
 │   ├── core/                                          # auth.js, api.js, dom.js, csv.js
 │   └── modules/
 │       ├── users/users.view.js                        # Submódulo Configurações → Usuários (CRUD + checkboxes de módulos)
 │       ├── companies/companies-import.view.js         # Submódulo Configurações → Base de empresas (parser CSV RFC-4180 streaming + upload em lotes)
 │       ├── prospect-list/prospect-list-import.view.js # Submódulo Configurações → Lista de prospecção (substituição de fila pendente + upload em lotes)
-│       └── prospects/                                 # dictionary.js, prospects.api.js, prospects.view.js, capture.modal.js, call.modal.js, prospect.drawer.js
+│       └── prospects/                                 # dictionary.js, prospects.api.js, prospects.view.js, capture.modal.js, call.dock.js, goto.oauth.js, prospect.drawer.js
 ├── api/
 │   ├── _lib/
 │   │   ├── auth.js                                    # Helper Zero-Trust (fast-fail JWT + GoTrue + PostgREST paralelo + hasModuleAccess)
 │   │   ├── catalog.js                                 # Lookup exato, status e upsert em lote em public.company_catalog (Zero-Trust server-side)
-│   │   ├── goto.js                                    # Cliente GoTo Connect server-side (PAT OAuth + cache single-flight, Click-to-Call e sinalização WebRTC)
+│   │   ├── goto.js                                    # Cliente GoTo Connect OAuth 2.0 por usuário (AES-256-GCM/HKDF, HMAC state, refresh single-flight e WebRTC)
 │   │   ├── prospect-queue.js                          # Stats, substituição/inserção em lote e claim atômico em public.prospect_queue
 │   │   └── prospects.js                               # Seletores PostgREST, hidratação de usuários e validadores compartilhados
 │   ├── auth/
 │   │   └── send-otp.js                                # Disparo de OTP restrito à allowlist public.users
 │   ├── goto/
+│   │   ├── oauth/callback.js                          # GET callback OAuth 2.0 GoTo (troca code, resolve linha, persiste tokens criptografados)
+│   │   ├── oauth.js                                   # GET/POST/DELETE status, URL OAuth e desconexão GoTo por usuário
 │   │   ├── call.js                                    # POST Click-to-Call (calls/v2/calls) + registro na timeline
 │   │   └── webrtc.js                                  # POST sinalização WebRTC (session, call, hangup, log) isolando credenciais no servidor
 │   ├── prospects/
@@ -88,7 +92,8 @@ REV/
 │       ├── 20261216131255_harden_company_catalog_zero_trust.sql # Política deny-all em public.company_catalog (acesso mediado via Vercel Functions)
 │       ├── 20261216165301_rename_opportunities_to_prospects.sql # Renomeação completa opportunities -> prospects (tabelas, triggers, RLS e allowed_modules)
 │       ├── 20261216173744_create_prospect_queue_and_claim_rpc.sql # Tabela public.prospect_queue + RPC atômica claim_next_prospect(bigint)
-│       └── 20261216174419_harden_prospect_queue_rpc.sql # RPC transacional import_prospect_queue_batch + filtro NOT EXISTS em claim_next_prospect
+│       ├── 20261216174419_harden_prospect_queue_rpc.sql # RPC transacional import_prospect_queue_batch + filtro NOT EXISTS em claim_next_prospect
+│       └── 20261216213542_create_user_goto_connections_table.sql # Tokens OAuth 2.0 GoTo criptografados por usuário (RLS deny-all)
 ├── docs/
 │   ├── ARCHITECTURE.md                                # Arquitetura, contratos de API, schema e segurança
 │   └── PROJECT_STATE.md                               # Estado vivo, evoluções, limitações e roadmap

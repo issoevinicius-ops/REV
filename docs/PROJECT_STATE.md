@@ -1,6 +1,6 @@
 # Rev — Estado Atual do Projeto (`PROJECT_STATE.md`)
 
-> **Última atualização:** 2026-12-16  
+> **Última atualização:** 2026-12-17  
 > **Branch principal:** `main` (`issoevinicius-ops/REV`)  
 > **URL de Produção:** `https://rev.revbox.com.br` (domínio customizado ativo com HTTPS · alias `https://rev-two-chi.vercel.app` protegido por Vercel SSO)
 
@@ -93,7 +93,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
     - Criado [`js/modules/prospects/call.modal.js`](../js/modules/prospects/call.modal.js) (`RTCPeerConnection` + WebSocket GoTo + áudio direto no fone/microfone do navegador, controles **Mudo** e **Encerrar**, cronômetro `Em ligação · MM:SS` disparado no evento de atendimento e registro automático de duração na timeline da Folha 3).
 21. **Autenticação GoTo Connect OAuth 2.0 por Usuário (2026-12-16):**
     - Aplicada migration `20261216213542_create_user_goto_connections_table` criando `public.user_goto_connections` com RLS Zero-Trust (`deny-all` para `anon`/`authenticated`, acesso exclusivo via `SUPABASE_SECRET_KEY`).
-    - Refatorado [`api/_lib/goto.js`](../api/_lib/goto.js) para OAuth 2.0 individual (`authorization_code` + `refresh_token` criptografado em repouso via AES-256-GCM/HKDF, `state` assinado por HMAC-SHA256, cache e single-flight lock por `userId`), com novos endpoints [`api/goto/oauth.js`](../api/goto/oauth.js) (`GET`/`POST`/`DELETE`) e [`api/goto/oauth/callback.js`](../api/goto/oauth/callback.js) + [`js/goto-callback.js`](../js/goto-callback.js) + [`css/goto-callback.css`](../css/goto-callback.css).
+    - Refatorado [`api/_lib/goto.js`](../api/_lib/goto.js) para OAuth 2.0 individual (`authorization_code` + `refresh_token` criptografado em repouso via AES-256-GCM/HKDF, `state` assinado por HMAC-SHA256, cache e single-flight lock por `userId`), com novos endpoints [`api/goto/oauth.js`](../api/goto/oauth.js) (`GET`/`POST`/`DELETE`) e [`api/goto/oauth/callback.js`](../api/goto/oauth/callback.js) + [`js/goto-callback.js`](../js/goto-callback.js) + [`css/goto-callback.css`](../css/goto-callback.css) + [`js/modules/prospects/goto.oauth.js`](../js/modules/prospects/goto.oauth.js).
     - Movida a pill **Conectar GoTo / GoTo · Ramal** para o canto superior direito (`.topbar-session`), agrupado o contador da fila junto de **Buscar próximo** e adicionado botão **Conectar GoTo** com rediscagem automática no Modal de Ligação.
 22. **Correção de Sinalização WebSocket GoTo no Modal de Ligação (2026-12-17):**
     - Corrigido o parser em [`js/modules/prospects/call.modal.js`](../js/modules/prospects/call.modal.js) (`parseWsCallEvent`) para ler o envelope real do Notification Channel GoTo (`msg.data.type` e `msg.data.content.callId`) nos eventos `ringing`, `answered` (iniciando `Em ligação · MM:SS`) e `ended` (encerrando o modal e registrando duração na timeline).
@@ -108,13 +108,13 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 
 - **Auth Gate (Email OTP + Allowlist):** acesso bloqueado por padrão; após autenticar, `resolveDefaultRoute()` redireciona automaticamente para o primeiro módulo liberado em `allowed_modules` (`#prospeccao` → `#configuracoes/usuarios` → `#no-modules-state`).
 - **Topbar & Rail Lateral (`80px`, Light-only):**
-  - Topbar: exibe o **nome do módulo ativo** à esquerda (`Prospecção` + contador contextual, ou `Configurações`; fallback `Rev` em `#no-modules-state`) e e-mail + `Sair` à direita.
+  - Topbar: exibe o **nome do módulo ativo** à esquerda (`Prospecção` + contador contextual, ou `Configurações`; fallback `Rev` em `#no-modules-state`) e a pill **Conectar GoTo / GoTo · Ramal** + e-mail + `Sair` à direita.
   - Rail topo: medalhão circular com iniciais do usuário autenticado (clique retorna ao primeiro módulo permitido).
   - Rail módulos/rodapé: ícone de telefone (**Prospecção**) e engrenagem `D6` (**Configurações**, `#configuracoes/usuarios`) exibidos dinamicamente conforme `allowed_modules`.
 - **Módulo `Prospecção` (`#prospeccao`):**
   - Grid responsivo compacto (`minmax(264px, 1fr)`, até 2 chips + `+N`) humanizando os 12 campos da base corporativa (Title Case, pills de plano, chips de canais de venda e logística, contatos deduplicados com Copiar/WhatsApp/E-mail).
-  - Botão principal **Buscar próximo** (puxa atomicamente o próximo cliente da fila `public.prospect_queue` na ordem do CSV, pula quem já estiver em `public.prospects` e abre o modal direto) + botão secundário **Nova prospecção** (busca exata por ID ou CNPJ em `public.company_catalog`).
-  - **Modal Centralizado Amplo de 3 Folhas:** **Folha 1** (`Dados da importação`), **Folha 2** (`Inserções & Trabalho` com **Ligar via GoTo** via WebRTC embarcado no navegador, **Contatos encontrados** adicionais e **Registrar interação** para `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (`Histórico` em timeline vertical) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
+  - Botão principal **Buscar próximo** (com contador `N na fila` agrupado ao lado; puxa atomicamente o próximo cliente da fila `public.prospect_queue` na ordem do CSV, pula quem já estiver em `public.prospects` e abre o modal direto) + botão secundário **Nova prospecção** (busca exata por ID ou CNPJ em `public.company_catalog`).
+  - **Modal Centralizado Amplo de 3 Folhas + Pílula Flutuante *Dynamic Island* (`#call-dock`):** **Folha 1** (`Dados da importação`), **Folha 2** (`Inserções & Trabalho` com **Ligar via GoTo** por usuário via OAuth 2.0 + WebRTC embarcado na pílula não-bloqueante no centro superior, **Contatos encontrados** adicionais e **Registrar interação** para `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (`Histórico` em timeline vertical) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
 - **Submódulo `Configurações → Usuários`, `Base de empresas` & `Lista de prospecção` (`#configuracoes/usuarios` · `#configuracoes/base` · `#configuracoes/lista`):**
   - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS por módulo, com checkboxes de **Módulos de acesso** (`Prospecção`, `Configurações`), coluna **Acesso** e trava anti-auto-remoção de `Configurações`.
   - Importação de base CSV em lotes (`186.308` empresas carregadas em `public.company_catalog`) e importação da lista de prospecção em lotes (`public.prospect_queue`) com substituição da fila pendente anterior.
