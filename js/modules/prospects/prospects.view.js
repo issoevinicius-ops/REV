@@ -103,6 +103,21 @@ export function createProspectsModule({
       );
       render();
     },
+    onTicketsChanged: (prospectId, tickets) => {
+      opportunitiesCache = opportunitiesCache.map((item) =>
+        item.id === prospectId
+          ? {
+              ...item,
+              tickets: tickets.map((t) => ({
+                id: t.id,
+                ticket_number: t.ticket_number,
+                status: t.status,
+              })),
+            }
+          : item
+      );
+      render();
+    },
   });
 
   const captureModal = createCaptureModal({
@@ -291,6 +306,18 @@ export function createProspectsModule({
       if ((opp.empresa_cnpj_digits || '').includes(digits)) return true;
     }
 
+    if (Array.isArray(opp.tickets) && opp.tickets.length > 0) {
+      const normalizedNeedle = text.replace(/^#+/, '');
+      const matchTicket = opp.tickets.some((t) => {
+        const num = String(t?.ticket_number || '').toLowerCase();
+        if (!num) return false;
+        if (normalizedNeedle && num.includes(normalizedNeedle)) return true;
+        if (digits && digits.length >= 2 && num.includes(digits)) return true;
+        return false;
+      });
+      if (matchTicket) return true;
+    }
+
     return false;
   }
 
@@ -337,6 +364,19 @@ export function createProspectsModule({
       ? `<span class="opp-owner-avatar" title="Responsável: ${escapeHtml(`${opp.owner.first_name || ''} ${opp.owner.last_name || ''}`.trim())}">${escapeHtml(getInitials(opp.owner.first_name, opp.owner.last_name))}</span>`
       : '';
 
+    const openTicketsCount = Array.isArray(opp.tickets)
+      ? opp.tickets.filter((t) => t?.status === 'monitoring').length
+      : 0;
+    const ticketsIndicator =
+      openTicketsCount > 0
+        ? `<span class="opp-ticket-indicator" title="${openTicketsCount === 1 ? '1 ticket em monitoramento' : `${openTicketsCount} tickets em monitoramento`}" aria-label="${openTicketsCount} tickets em monitoramento">
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M2.5 5a1.25 1.25 0 0 1 1.25-1.25h8.5A1.25 1.25 0 0 1 13.5 5v1.6a1.4 1.4 0 0 0 0 2.8V11a1.25 1.25 0 0 1-1.25 1.25h-8.5A1.25 1.25 0 0 1 2.5 11V9.4a1.4 1.4 0 0 0 0-2.8V5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+            </svg>
+            <span>${openTicketsCount}</span>
+          </span>`
+        : '';
+
     const hasNotes = Boolean((opp.notes || '').trim());
     const notesIndicator = hasNotes
       ? `<span class="opp-note-indicator" title="Contém anotações" aria-label="Contém anotações">
@@ -369,6 +409,7 @@ export function createProspectsModule({
         <div class="opp-card-footer">
           ${contactHtml}
           <div class="opp-card-footer-right">
+            ${ticketsIndicator}
             ${notesIndicator}
             ${ownerAvatar}
             <svg class="opp-card-chevron" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">

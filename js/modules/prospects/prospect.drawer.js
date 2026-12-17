@@ -39,6 +39,20 @@ const CALL_ICON_SVG = `
   </svg>
 `;
 
+const TICKET_ICON_SVG = `
+  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M2.5 5a1.25 1.25 0 0 1 1.25-1.25h8.5A1.25 1.25 0 0 1 13.5 5v1.6a1.4 1.4 0 0 0 0 2.8V11a1.25 1.25 0 0 1-1.25 1.25h-8.5A1.25 1.25 0 0 1 2.5 11V9.4a1.4 1.4 0 0 0 0-2.8V5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+  </svg>
+`;
+
+const EXTERNAL_LINK_ICON_SVG = `
+  <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M6.5 3.5H4a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 4 13.5h7a1.5 1.5 0 0 0 1.5-1.5V9.5M9.5 2.5h4v4M13.25 2.75 7.5 8.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+`;
+
+const BLING_TICKET_BASE_URL = 'https://www.bling.com.br/suporte.php#edit/';
+
 const EVENT_TYPE_META = {
   whatsapp: { label: 'WhatsApp', tone: 'whatsapp' },
   call: { label: 'Ligação', tone: 'call' },
@@ -49,6 +63,10 @@ const EVENT_TYPE_META = {
   owner_changed: { label: 'Responsável', tone: 'system' },
   notes_updated: { label: 'Anotações', tone: 'system' },
   contact_added: { label: 'Contato', tone: 'system' },
+  ticket_added: { label: 'Ticket', tone: 'system' },
+  ticket_closed: { label: 'Ticket encerrado', tone: 'system' },
+  ticket_reopened: { label: 'Ticket reaberto', tone: 'system' },
+  ticket_removed: { label: 'Ticket removido', tone: 'system' },
 };
 
 function getTimelineIconSvg(eventType) {
@@ -56,6 +74,14 @@ function getTimelineIconSvg(eventType) {
   if (eventType === 'email') return MAIL_ICON_SVG;
   if (eventType === 'call') {
     return CALL_ICON_SVG;
+  }
+  if (
+    eventType === 'ticket_added' ||
+    eventType === 'ticket_closed' ||
+    eventType === 'ticket_reopened' ||
+    eventType === 'ticket_removed'
+  ) {
+    return TICKET_ICON_SVG;
   }
   if (eventType === 'meeting') {
     return `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1.75" stroke="currentColor" stroke-width="1.35"/><path d="M5.25 2v2.25M10.75 2v2.25M2.25 6.5h11.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>`;
@@ -96,7 +122,7 @@ function buildWhatsAppUrl(phone) {
   return `https://wa.me/${withCountry}`;
 }
 
-export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall }) {
+export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall, onTicketsChanged }) {
   const backdrop = document.getElementById('opp-drawer-backdrop');
   const modalEl = backdrop.querySelector('.opp-modal');
   const closeBtn = document.getElementById('close-opp-drawer-btn');
@@ -127,6 +153,15 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall 
   const saveContactBtn = document.getElementById('opp-save-contact-btn');
   const extraContactsList = document.getElementById('opp-extra-contacts-list');
 
+  // Support tickets (Folha 2)
+  const toggleTicketFormBtn = document.getElementById('opp-toggle-ticket-form-btn');
+  const ticketForm = document.getElementById('opp-ticket-form');
+  const ticketNumberInput = document.getElementById('opp-ticket-number');
+  const ticketNoteInput = document.getElementById('opp-ticket-note');
+  const cancelTicketBtn = document.getElementById('opp-cancel-ticket-btn');
+  const saveTicketBtn = document.getElementById('opp-save-ticket-btn');
+  const ticketsList = document.getElementById('opp-tickets-list');
+
   // Interaction composer (Folha 2)
   const interactionForm = document.getElementById('opp-interaction-form');
   const interactionTypesWrap = document.getElementById('opp-interaction-types');
@@ -139,11 +174,13 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall 
 
   let activeOpportunity = null;
   let extraContactsCache = [];
+  let ticketsCache = [];
   let interactionsCache = [];
   let activeEventType = 'whatsapp';
   let activeRequestToken = 0;
   let isSaving = false;
   let isSavingContact = false;
+  let isSavingTicket = false;
   let isSavingInteraction = false;
   let drawerSessionId = 0;
 
@@ -241,6 +278,100 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall 
                   : ''
               }
               <button class="contact-action-btn is-danger" type="button" data-delete-contact-id="${c.id}" title="Remover contato" aria-label="Remover ${escapeHtml(c.name)}">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M4.25 4.25 11.75 11.75M11.75 4.25 4.25 11.75" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function toggleTicketForm(show) {
+    if (!ticketForm || !toggleTicketFormBtn) return;
+    ticketForm.classList.toggle('is-hidden', !show);
+    toggleTicketFormBtn.setAttribute('aria-expanded', show ? 'true' : 'false');
+    if (show) {
+      ticketNumberInput?.focus();
+    } else {
+      ticketForm.reset();
+    }
+  }
+
+  function renderTickets() {
+    if (!ticketsList) return;
+    if (ticketsCache.length === 0) {
+      ticketsList.innerHTML =
+        '<p class="drawer-empty-note">Nenhum ticket em monitoramento.</p>';
+      return;
+    }
+
+    const sorted = [...ticketsCache].sort((a, b) => {
+      if (a.status !== b.status) {
+        return a.status === 'monitoring' ? -1 : 1;
+      }
+      return Number(b.id || 0) - Number(a.id || 0);
+    });
+
+    ticketsList.innerHTML = sorted
+      .map((t) => {
+        const num = String(t.ticket_number || '');
+        const isMonitoring = t.status !== 'closed';
+        const ticketUrl = `${BLING_TICKET_BASE_URL}${encodeURIComponent(num)}`;
+        const statusLabel = isMonitoring ? 'Monitorando' : 'Encerrado';
+        const nextStatus = isMonitoring ? 'closed' : 'monitoring';
+        const toggleTitle = isMonitoring
+          ? 'Marcar monitoramento como encerrado'
+          : 'Reabrir monitoramento do ticket';
+
+        return `
+          <div class="contact-row ticket-row ${isMonitoring ? '' : 'is-closed'}">
+            <div class="contact-row-stack">
+              <div class="ticket-row-head">
+                <a
+                  class="ticket-number-link"
+                  href="${escapeHtml(ticketUrl)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Abrir ticket #${escapeHtml(num)} no Bling"
+                >
+                  <span>#${escapeHtml(num)}</span>
+                  ${EXTERNAL_LINK_ICON_SVG}
+                </a>
+                <button
+                  type="button"
+                  class="ticket-status-pill ${isMonitoring ? 'is-monitoring' : 'is-closed'}"
+                  data-toggle-ticket-id="${t.id}"
+                  data-next-status="${nextStatus}"
+                  title="${escapeHtml(toggleTitle)}"
+                  aria-label="Ticket ${escapeHtml(num)}: ${statusLabel}. ${escapeHtml(toggleTitle)}"
+                >
+                  ${isMonitoring ? '<span class="ticket-status-dot" aria-hidden="true"></span>' : ''}
+                  <span>${statusLabel}</span>
+                </button>
+              </div>
+              ${t.note ? `<span class="contact-person-meta">${escapeHtml(t.note)}</span>` : ''}
+            </div>
+
+            <div class="contact-row-actions">
+              <button
+                class="contact-action-btn"
+                type="button"
+                data-copy="${escapeHtml(num)}"
+                title="Copiar número do ticket"
+                aria-label="Copiar número do ticket ${escapeHtml(num)}"
+              >
+                ${COPY_ICON_SVG}
+              </button>
+              <button
+                class="contact-action-btn is-danger"
+                type="button"
+                data-delete-ticket-id="${t.id}"
+                title="Remover ticket"
+                aria-label="Remover ticket ${escapeHtml(num)}"
+              >
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M4.25 4.25 11.75 11.75M11.75 4.25 4.25 11.75" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
                 </svg>
@@ -448,9 +579,12 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall 
         onUpdated?.(details.prospect);
       }
       extraContactsCache = details.contacts;
+      ticketsCache = details.tickets;
       interactionsCache = details.interactions;
       renderExtraContacts();
+      renderTickets();
       renderTimeline({ isLoading: false });
+      onTicketsChanged?.(opportunityId, ticketsCache);
     } catch (err) {
       if (token !== activeRequestToken) return;
       renderTimeline({ isLoading: false });
@@ -463,16 +597,19 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall 
     drawerSessionId += 1;
     activeOpportunity = opp;
     extraContactsCache = [];
+    ticketsCache = [];
     interactionsCache = [];
     setActiveSheet('work');
     setActiveEventType('whatsapp');
     toggleExtraContactForm(false);
+    toggleTicketForm(false);
     interactionDescInput.value = '';
     setStatus('');
     ownerSelect.disabled = false;
 
     renderImportSheet(opp);
     renderExtraContacts();
+    renderTickets();
     renderTimeline({ isLoading: true });
     backdrop.classList.remove('is-hidden');
 
@@ -485,8 +622,10 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall 
     backdrop.classList.add('is-hidden');
     activeOpportunity = null;
     extraContactsCache = [];
+    ticketsCache = [];
     interactionsCache = [];
     toggleExtraContactForm(false);
+    toggleTicketForm(false);
     setStatus('');
   }
 
@@ -522,6 +661,56 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall 
 
   cancelContactBtn.addEventListener('click', () => toggleExtraContactForm(false));
 
+  toggleTicketFormBtn?.addEventListener('click', () => {
+    const isHidden = ticketForm.classList.contains('is-hidden');
+    toggleTicketForm(isHidden);
+  });
+
+  cancelTicketBtn?.addEventListener('click', () => toggleTicketForm(false));
+
+  ticketForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeOpportunity || isSavingTicket) return;
+
+    const rawNumber = ticketNumberInput.value.trim().replace(/^#+/, '').trim();
+    if (!/^[0-9]{1,30}$/.test(rawNumber)) {
+      setStatus('Informe um número de ticket válido (apenas dígitos).', true);
+      ticketNumberInput.focus();
+      return;
+    }
+
+    if (ticketsCache.some((t) => String(t.ticket_number) === rawNumber)) {
+      setStatus('Este ticket já está vinculado a esta prospecção.', true);
+      ticketNumberInput.focus();
+      return;
+    }
+
+    isSavingTicket = true;
+    saveTicketBtn.disabled = true;
+    saveTicketBtn.textContent = 'Salvando…';
+    setStatus('');
+
+    try {
+      const ticket = await api.createTicket(activeOpportunity.id, {
+        ticket_number: rawNumber,
+        note: ticketNoteInput.value.trim() || null,
+      });
+
+      ticketsCache = [ticket, ...ticketsCache];
+      renderTickets();
+      toggleTicketForm(false);
+      onTicketsChanged?.(activeOpportunity.id, ticketsCache);
+      setStatus(`Ticket #${rawNumber} adicionado ao monitoramento.`);
+      refreshDetails(activeOpportunity.id);
+    } catch (err) {
+      setStatus(err.message || 'Erro ao adicionar ticket.', true);
+    } finally {
+      isSavingTicket = false;
+      saveTicketBtn.disabled = false;
+      saveTicketBtn.textContent = 'Adicionar ticket';
+    }
+  });
+
   function handleCallClick(btn) {
     if (!activeOpportunity) return;
     const phone = btn.dataset.callPhone || '';
@@ -539,11 +728,57 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall 
     });
   }
 
-  // One-click call, copy & contact deletion delegation
+  // One-click call, copy, ticket actions & contact deletion delegation
   backdrop.addEventListener('click', async (e) => {
     const callBtn = e.target.closest('[data-call-phone]');
     if (callBtn && activeOpportunity) {
       handleCallClick(callBtn);
+      return;
+    }
+
+    const toggleTicketBtn = e.target.closest('[data-toggle-ticket-id]');
+    if (toggleTicketBtn && activeOpportunity) {
+      const ticketId = Number(toggleTicketBtn.dataset.toggleTicketId);
+      const nextStatus = toggleTicketBtn.dataset.nextStatus;
+      if (!ticketId || !nextStatus) return;
+      toggleTicketBtn.disabled = true;
+      try {
+        const updated = await api.updateTicket(activeOpportunity.id, {
+          ticket_id: ticketId,
+          status: nextStatus,
+        });
+        ticketsCache = ticketsCache.map((t) => (t.id === ticketId ? updated : t));
+        renderTickets();
+        onTicketsChanged?.(activeOpportunity.id, ticketsCache);
+        setStatus(
+          nextStatus === 'closed'
+            ? `Ticket #${updated.ticket_number} marcado como encerrado.`
+            : `Monitoramento do ticket #${updated.ticket_number} reaberto.`
+        );
+        refreshDetails(activeOpportunity.id);
+      } catch (err) {
+        toggleTicketBtn.disabled = false;
+        setStatus(err.message || 'Erro ao atualizar ticket.', true);
+      }
+      return;
+    }
+
+    const delTicketBtn = e.target.closest('[data-delete-ticket-id]');
+    if (delTicketBtn && activeOpportunity) {
+      const ticketId = Number(delTicketBtn.dataset.deleteTicketId);
+      if (!ticketId) return;
+      delTicketBtn.disabled = true;
+      try {
+        await api.deleteTicket(activeOpportunity.id, ticketId);
+        ticketsCache = ticketsCache.filter((t) => t.id !== ticketId);
+        renderTickets();
+        onTicketsChanged?.(activeOpportunity.id, ticketsCache);
+        setStatus('Ticket removido.');
+        refreshDetails(activeOpportunity.id);
+      } catch (err) {
+        delTicketBtn.disabled = false;
+        setStatus(err.message || 'Erro ao remover ticket.', true);
+      }
       return;
     }
 

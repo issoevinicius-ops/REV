@@ -3,6 +3,7 @@ import { authenticateRequest, buildUserHeaders, hasModuleAccess } from '../_lib/
 import {
   attachContactUsers,
   attachInteractionUsers,
+  attachTicketUsers,
   attachUsers,
   buildUsersMap,
   CONTACT_SELECT,
@@ -12,6 +13,7 @@ import {
   parseOwnerId,
   parseProspectIdFromRequest,
   PROSPECT_SELECT,
+  TICKET_SELECT,
 } from '../_lib/prospects.js';
 
 export default {
@@ -55,6 +57,7 @@ export default {
           PROSPECT_SELECT,
           `contacts:prospect_contacts(${CONTACT_SELECT})`,
           `interactions:prospect_interactions(${INTERACTION_SELECT})`,
+          `tickets:prospect_tickets(${TICKET_SELECT})`,
         ].join(',');
 
         const queryUrl =
@@ -62,6 +65,7 @@ export default {
           `&select=${selectExpr}` +
           `&contacts.order=created_at.desc,id.desc` +
           `&interactions.order=created_at.desc,id.desc` +
+          `&tickets.order=status.desc,created_at.desc,id.desc` +
           `&limit=1`;
 
         const res = await fetch(queryUrl, {
@@ -90,15 +94,17 @@ export default {
         const raw = rows[0];
         const rawContacts = Array.isArray(raw.contacts) ? raw.contacts : [];
         const rawInteractions = Array.isArray(raw.interactions) ? raw.interactions : [];
-        const { contacts: _c, interactions: _i, ...prospectRow } = raw;
+        const rawTickets = Array.isArray(raw.tickets) ? raw.tickets : [];
+        const { contacts: _c, interactions: _i, tickets: _t, ...prospectRow } = raw;
 
         const prospect = attachUsers(prospectRow, usersMap);
         const contacts = rawContacts.map((c) => attachContactUsers(c, usersMap));
         const interactions = rawInteractions.map((item) => attachInteractionUsers(item, usersMap));
+        const tickets = rawTickets.map((t) => attachTicketUsers(t, usersMap));
 
         metric('prospects.operations', 1, { operation, outcome: 'success' });
         return Response.json(
-          { prospect, contacts, interactions },
+          { prospect, contacts, interactions, tickets },
           { status: 200, headers: NO_STORE }
         );
       }

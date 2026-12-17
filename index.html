@@ -218,7 +218,7 @@
                   id="opp-search-input"
                   class="opp-search-input"
                   type="search"
-                  placeholder="Buscar nome, CNPJ, ID ou cidade..."
+                  placeholder="Buscar nome, CNPJ, ID, cidade ou ticket..."
                   aria-label="Filtrar prospecções"
                 />
                 <button
@@ -756,6 +756,51 @@
               </form>
 
               <div id="opp-extra-contacts-list" class="drawer-contacts-list"></div>
+            </div>
+
+            <div class="drawer-section">
+              <div class="sheet-section-row">
+                <h4 class="drawer-section-title">Tickets de suporte</h4>
+                <button
+                  id="opp-toggle-ticket-form-btn"
+                  class="inline-action-btn"
+                  type="button"
+                  aria-expanded="false"
+                  aria-controls="opp-ticket-form"
+                >
+                  + Adicionar ticket
+                </button>
+              </div>
+
+              <form id="opp-ticket-form" class="extra-contact-form is-hidden" novalidate>
+                <div class="ticket-form-grid">
+                  <input
+                    id="opp-ticket-number"
+                    class="field-input input-compact ticket-number-input"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="30"
+                    autocomplete="off"
+                    placeholder="Nº do ticket * (ex: 15856986809)"
+                    aria-label="Número do ticket de suporte"
+                    required
+                  />
+                  <input
+                    id="opp-ticket-note"
+                    class="field-input input-compact"
+                    type="text"
+                    maxlength="280"
+                    placeholder="Assunto ou observação curta (opcional)"
+                    aria-label="Observação do ticket"
+                  />
+                </div>
+                <div class="extra-contact-actions">
+                  <button id="opp-cancel-ticket-btn" class="btn-secondary btn-compact" type="button">Cancelar</button>
+                  <button id="opp-save-ticket-btn" class="btn-primary btn-compact" type="submit">Adicionar ticket</button>
+                </div>
+              </form>
+
+              <div id="opp-tickets-list" class="drawer-contacts-list"></div>
             </div>
 
             <div class="drawer-section">

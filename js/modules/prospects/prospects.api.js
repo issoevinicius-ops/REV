@@ -91,6 +91,7 @@ export function createProspectsApi(apiFetch) {
         prospect: payload.prospect || null,
         contacts: Array.isArray(payload.contacts) ? payload.contacts : [],
         interactions: Array.isArray(payload.interactions) ? payload.interactions : [],
+        tickets: Array.isArray(payload.tickets) ? payload.tickets : [],
       };
     },
 
@@ -115,6 +116,44 @@ export function createProspectsApi(apiFetch) {
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(payload.error || 'Não foi possível remover o contato.');
+      }
+      return payload;
+    },
+
+    async createTicket(prospectId, { ticket_number, note }) {
+      const res = await apiFetch(`/api/prospects/${prospectId}/tickets`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticket_number, note }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível adicionar o ticket.');
+      }
+      return payload.ticket;
+    },
+
+    async updateTicket(prospectId, { ticket_id, status, note }) {
+      const res = await apiFetch(`/api/prospects/${prospectId}/tickets`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticket_id, status, note }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível atualizar o ticket.');
+      }
+      return payload.ticket;
+    },
+
+    async deleteTicket(prospectId, ticketId) {
+      const res = await apiFetch(
+        `/api/prospects/${prospectId}/tickets?ticketId=${encodeURIComponent(ticketId)}`,
+        { method: 'DELETE' }
+      );
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível remover o ticket.');
       }
       return payload;
     },

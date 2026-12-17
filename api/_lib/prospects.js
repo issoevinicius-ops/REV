@@ -47,6 +47,21 @@ export const INTERACTION_SELECT = [
   'created_at',
 ].join(',');
 
+export const TICKET_SELECT = [
+  'id',
+  'prospect_id',
+  'ticket_number',
+  'status',
+  'note',
+  'created_by_user_id',
+  'closed_by_user_id',
+  'closed_at',
+  'created_at',
+  'updated_at',
+].join(',');
+
+export const TICKET_LIST_SELECT = 'id,ticket_number,status';
+
 export const MANUAL_EVENT_TYPES = new Set(['call', 'whatsapp', 'email', 'meeting', 'note']);
 
 export function buildUsersMap(users) {
@@ -86,6 +101,15 @@ export function attachInteractionUsers(row, usersMap) {
   return {
     ...row,
     actor: row.actor_user_id ? usersMap.get(row.actor_user_id) || null : null,
+  };
+}
+
+export function attachTicketUsers(row, usersMap) {
+  if (!row) return row;
+  return {
+    ...row,
+    created_by: row.created_by_user_id ? usersMap.get(row.created_by_user_id) || null : null,
+    closed_by: row.closed_by_user_id ? usersMap.get(row.closed_by_user_id) || null : null,
   };
 }
 

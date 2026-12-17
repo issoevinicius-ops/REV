@@ -8,6 +8,7 @@ import {
   parseNotes,
   parseOwnerId,
   PROSPECT_SELECT,
+  TICKET_LIST_SELECT,
 } from '../_lib/prospects.js';
 
 export default {
@@ -43,8 +44,9 @@ export default {
       const usersMap = buildUsersMap(users);
 
       if (method === 'GET') {
+        const listSelect = `${PROSPECT_SELECT},tickets:prospect_tickets(${TICKET_LIST_SELECT})`;
         const res = await fetch(
-          `${supabaseUrl}/rest/v1/prospects?select=${PROSPECT_SELECT}&order=created_at.desc,id.desc`,
+          `${supabaseUrl}/rest/v1/prospects?select=${listSelect}&order=created_at.desc,id.desc`,
           {
             method: 'GET',
             headers: buildUserHeaders(supabaseKey, accessToken),

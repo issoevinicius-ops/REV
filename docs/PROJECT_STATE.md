@@ -15,7 +15,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
 | **Repositório** | `issoevinicius-ops/REV` (GitHub, público) | Branch `main` | Sincronizado e vinculado à Vercel |
 | **Frontend + API** | Projeto **`rev`** na Vercel (`issoevinicius-8212's projects`) | `gru1` (São Paulo) · Static + Node.js Functions | **READY** · produção ativa |
 | **Domínio & DNS** | `rev.revbox.com.br` (DNS na Hostinger → CNAME Vercel) | SSL/TLS automático (Vercel) | **Verificado e Ativo** (`HTTP/2 200` + HSTS) |
-| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 7 tabelas (`public.users`, `public.company_catalog`, `public.prospect_queue`, `public.prospects`, `public.prospect_contacts`, `public.prospect_interactions`, `public.user_goto_connections`) |
+| **Banco de Dados** | Projeto **`REV`** no Supabase (`ISSOEVINICIUS`) | `sa-east-1` (São Paulo) · PostgreSQL `17.12` | **ACTIVE_HEALTHY** · 8 tabelas (`public.users`, `public.company_catalog`, `public.prospect_queue`, `public.prospects`, `public.prospect_contacts`, `public.prospect_interactions`, `public.prospect_tickets`, `public.user_goto_connections`) |
 | **Integração Env** | Variáveis Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`) + GoTo OAuth (`GOTO_CLIENT_ID`, `GOTO_CLIENT_SECRET`) | `production`, `preview`, `development` | **Configuradas na Vercel (`encrypted`/`sensitive`) e Validadas** |
 
 ---
