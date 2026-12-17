@@ -130,6 +130,7 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
   let activeState = null;
   let previousFocusEl = null;
   let lastCallParams = null;
+  let isStartingCall = false;
 
   function setStatus(text, pillClass = 'is-connecting') {
     if (!statusEl) return;
@@ -439,18 +440,21 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
   }
 
   async function startCall({ prospectId, phone, contactName, companyName }) {
-    if (activeState && !activeState.ended) {
-      await finalizeCall(activeState, {
-        outcome: activeState.connectedAt ? 'answered' : 'cancelled',
-      });
-    }
+    if (isStartingCall) return;
+    isStartingCall = true;
+    try {
+      if (activeState && !activeState.ended) {
+        await finalizeCall(activeState, {
+          outcome: activeState.connectedAt ? 'answered' : 'cancelled',
+        });
+      }
 
-    lastCallParams = { prospectId, phone, contactName, companyName };
-    const sessionId = ++callSessionId;
-    if (activeState) {
-      cleanupMediaAndTimers(activeState);
-      activeState = null;
-    }
+      lastCallParams = { prospectId, phone, contactName, companyName };
+      const sessionId = ++callSessionId;
+      if (activeState) {
+        cleanupMediaAndTimers(activeState);
+        activeState = null;
+      }
 
     const displayName = (contactName || companyName || 'Contato').trim();
     const state = {
@@ -619,11 +623,14 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
       if (isNotConnected) {
         onGoToConnected?.({ connected: false });
       }
-      await finalizeCall(state, {
-        outcome: 'failed',
-        keepOpenWithError: err?.message || 'Não foi possível iniciar a ligação via WebRTC.',
-        showConnectGoTo: isNotConnected,
-      });
+        await finalizeCall(state, {
+          outcome: 'failed',
+          keepOpenWithError: err?.message || 'Não foi possível iniciar a ligação via WebRTC.',
+          showConnectGoTo: isNotConnected,
+        });
+      }
+    } finally {
+      isStartingCall = false;
     }
   }
 
