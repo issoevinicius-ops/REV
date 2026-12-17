@@ -241,9 +241,8 @@
                   <span>Nova prospecção</span>
                 </button>
 
-                <div class="opp-pull-cluster">
-                  <span id="opp-queue-hint" class="opp-queue-hint is-hidden"></span>
-                  <button id="pull-next-prospect-btn" class="btn-primary" type="button">
+                <button id="pull-next-prospect-btn" class="btn-primary opp-pull-btn" type="button">
+                  <span class="opp-pull-icon" data-pull-icon aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <path
                         d="M2.5 4.25h6.5M2.5 8h4M2.5 11.75h6.5M8.75 8h5M11.75 5.75 14 8l-2.25 2.25"
@@ -253,9 +252,11 @@
                         stroke-linejoin="round"
                       />
                     </svg>
-                    <span>Buscar próximo</span>
-                  </button>
-                </div>
+                  </span>
+                  <span class="auth-spinner is-hidden" data-pull-spinner aria-hidden="true"></span>
+                  <span data-pull-label>Buscar próximo</span>
+                  <span id="opp-queue-count" class="opp-queue-badge is-hidden" data-pull-count aria-hidden="true"></span>
+                </button>
               </div>
           </div>
 

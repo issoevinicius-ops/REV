@@ -42,7 +42,6 @@ export function createProspectsModule({
   const pullNextBtn = document.getElementById('pull-next-prospect-btn');
   const gotoConnectBtn = document.getElementById('goto-connect-btn');
   const gotoConnectLabel = document.getElementById('goto-connect-label');
-  const queueHintEl = document.getElementById('opp-queue-hint');
   const queueNoticeEl = document.getElementById('opp-queue-notice');
   const gridContainer = document.getElementById('opp-cards-grid');
 
@@ -139,15 +138,50 @@ export function createProspectsModule({
     }
   }
 
+  function syncPullButtonState(btn, { loading = isPullingNext, count = queuePendingCount } = {}) {
+    if (!btn) return;
+    const iconEl = btn.querySelector('[data-pull-icon]');
+    const spinnerEl = btn.querySelector('[data-pull-spinner]');
+    const labelEl = btn.querySelector('[data-pull-label]');
+    const countEl = btn.querySelector('[data-pull-count]');
+
+    const safeCount = Math.max(0, Number(count || 0));
+    const showBadge = !loading && safeCount > 0;
+    const formatted = safeCount.toLocaleString('pt-BR');
+
+    btn.disabled = loading;
+    btn.setAttribute('aria-busy', loading ? 'true' : 'false');
+    btn.classList.toggle('has-queue-badge', showBadge);
+
+    iconEl?.classList.toggle('is-hidden', loading);
+    spinnerEl?.classList.toggle('is-hidden', !loading);
+
+    if (labelEl) {
+      labelEl.textContent = loading ? 'Buscando…' : 'Buscar próximo';
+    }
+
+    if (countEl) {
+      countEl.textContent = showBadge ? formatted : '';
+      countEl.classList.toggle('is-hidden', !showBadge);
+    }
+
+    if (safeCount > 0) {
+      const noun = safeCount === 1 ? 'empresa na fila' : 'empresas na fila';
+      const titleText = `${formatted} ${noun}`;
+      btn.setAttribute('aria-label', `Buscar próximo (${titleText})`);
+      btn.setAttribute('title', titleText);
+    } else {
+      btn.removeAttribute('aria-label');
+      btn.removeAttribute('title');
+    }
+  }
+
   function updateQueueHint(count) {
     queuePendingCount = Math.max(0, Number(count || 0));
-    if (!queueHintEl) return;
-    if (queuePendingCount > 0) {
-      queueHintEl.textContent = `${queuePendingCount.toLocaleString('pt-BR')} na fila`;
-      queueHintEl.classList.remove('is-hidden');
-    } else {
-      queueHintEl.textContent = '';
-      queueHintEl.classList.add('is-hidden');
+    syncPullButtonState(pullNextBtn);
+    const emptyPullBtn = gridContainer?.querySelector('[data-action="empty-pull-next"]');
+    if (emptyPullBtn) {
+      syncPullButtonState(emptyPullBtn);
     }
   }
 
@@ -198,12 +232,11 @@ export function createProspectsModule({
 
   function setPullLoading(loading) {
     isPullingNext = loading;
-    if (!pullNextBtn) return;
-    pullNextBtn.disabled = loading;
-    pullNextBtn.setAttribute('aria-busy', loading ? 'true' : 'false');
-    pullNextBtn.innerHTML = loading
-      ? `<span class="auth-spinner" aria-hidden="true"></span><span>Buscando…</span>`
-      : `${PULL_NEXT_ICON_SVG}<span>Buscar próximo</span>`;
+    syncPullButtonState(pullNextBtn);
+    const emptyPullBtn = gridContainer?.querySelector('[data-action="empty-pull-next"]');
+    if (emptyPullBtn) {
+      syncPullButtonState(emptyPullBtn);
+    }
   }
 
   async function handlePullNext() {
@@ -376,13 +409,16 @@ export function createProspectsModule({
               </svg>
               <span>Nova prospecção</span>
             </button>
-            <button class="btn-primary" type="button" data-action="empty-pull-next">
-              ${PULL_NEXT_ICON_SVG}
-              <span>Buscar próximo</span>
+            <button class="btn-primary opp-pull-btn" type="button" data-action="empty-pull-next">
+              <span class="opp-pull-icon" data-pull-icon aria-hidden="true">${PULL_NEXT_ICON_SVG}</span>
+              <span class="auth-spinner is-hidden" data-pull-spinner aria-hidden="true"></span>
+              <span data-pull-label>Buscar próximo</span>
+              <span class="opp-queue-badge is-hidden" data-pull-count aria-hidden="true"></span>
             </button>
           </div>
         </div>
       `;
+      syncPullButtonState(gridContainer.querySelector('[data-action="empty-pull-next"]'));
       return;
     }
 
