@@ -1,6 +1,12 @@
 import { metric } from '@vercel/functions';
 import { authenticateRequest, hasModuleAccess } from './_lib/auth.js';
-import { getCatalogStats, upsertCatalogBatch } from './_lib/catalog.js';
+import {
+  cancelCatalogImport,
+  finalizeCatalogImport,
+  getCatalogStats,
+  stageCatalogBatch,
+  upsertCatalogBatch,
+} from './_lib/catalog.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 2_500_000;
@@ -101,6 +107,48 @@ export default {
         } catch {
           body = null;
         }
+
+        const action = typeof body?.action === 'string' ? body.action.trim() : '';
+        const sessionId = typeof body?.session_id === 'string' ? body.session_id.trim() : '';
+
+        if (action === 'finalize') {
+          const result = await finalizeCatalogImport({
+            supabaseUrl: auth.supabaseUrl,
+            sessionId,
+          });
+          if (!result.ok) {
+            metric('catalog.import', 1, { action: 'finalize', outcome: result.outcome });
+            return Response.json(
+              { error: result.error },
+              { status: result.status, headers: NO_STORE }
+            );
+          }
+          metric('catalog.import', 1, { action: 'finalize', outcome: 'success' });
+          return Response.json(
+            { ok: true, replaced: result.replaced },
+            { status: 200, headers: NO_STORE }
+          );
+        }
+
+        if (action === 'cancel') {
+          const result = await cancelCatalogImport({
+            supabaseUrl: auth.supabaseUrl,
+            sessionId,
+          });
+          if (!result.ok) {
+            metric('catalog.import', 1, { action: 'cancel', outcome: result.outcome });
+            return Response.json(
+              { error: result.error },
+              { status: result.status, headers: NO_STORE }
+            );
+          }
+          metric('catalog.import', 1, { action: 'cancel', outcome: 'success' });
+          return Response.json(
+            { ok: true, deleted: result.deleted },
+            { status: 200, headers: NO_STORE }
+          );
+        }
+
         const rows = body?.rows;
 
         if (!Array.isArray(rows) || rows.length === 0) {
@@ -116,6 +164,37 @@ export default {
           return Response.json(
             { error: `Cada lote pode conter no máximo ${MAX_BATCH_ROWS} linhas.` },
             { status: 413, headers: NO_STORE }
+          );
+        }
+
+        if (action === 'stage' || sessionId) {
+          const result = await stageCatalogBatch({
+            supabaseUrl: auth.supabaseUrl,
+            sessionId,
+            rows,
+            importedByUserId: auth.currentUser.id,
+          });
+
+          if (!result.ok) {
+            metric('catalog.import', 1, { action: 'stage', outcome: result.outcome });
+            return Response.json(
+              { error: result.error },
+              { status: result.status, headers: NO_STORE }
+            );
+          }
+
+          metric('catalog.import', 1, { action: 'stage', outcome: 'success' });
+          return Response.json(
+            {
+              ok: true,
+              received: result.received,
+              valid: result.valid,
+              deduplicated: result.deduplicated,
+              skipped: result.skipped,
+              staged: result.staged,
+              upserted: result.staged,
+            },
+            { status: 200, headers: NO_STORE }
           );
         }
 

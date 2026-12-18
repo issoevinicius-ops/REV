@@ -219,6 +219,200 @@ export async function getCatalogStats({ supabaseUrl }) {
   };
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value) {
+  return typeof value === 'string' && UUID_REGEX.test(value.trim());
+}
+
+export async function stageCatalogBatch({
+  supabaseUrl,
+  sessionId,
+  rows,
+  importedByUserId,
+}) {
+  const secretKey = getSupabaseSecretKey();
+  if (!supabaseUrl || !secretKey) {
+    return {
+      ok: false,
+      status: 500,
+      outcome: 'misconfigured',
+      error: 'Serviço da base de empresas não configurado.',
+    };
+  }
+
+  if (!isValidUuid(sessionId)) {
+    return {
+      ok: false,
+      status: 400,
+      outcome: 'validation_error',
+      error: 'Sessão de importação inválida.',
+    };
+  }
+
+  const normalizedSessionId = sessionId.trim().toLowerCase();
+  const deduped = new Map();
+  let skipped = 0;
+
+  for (const raw of rows) {
+    const normalized = normalizeCatalogCompany(raw);
+    if (!normalized) {
+      skipped += 1;
+      continue;
+    }
+    deduped.set(normalized.empresa_id_digits, {
+      import_session_id: normalizedSessionId,
+      ...normalized,
+      imported_by_user_id: importedByUserId || null,
+    });
+  }
+
+  const payload = Array.from(deduped.values());
+  const deduplicated = rows.length - skipped - payload.length;
+
+  if (payload.length === 0) {
+    return {
+      ok: true,
+      received: rows.length,
+      valid: 0,
+      deduplicated,
+      skipped,
+      staged: 0,
+    };
+  }
+
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/company_catalog_staging?on_conflict=import_session_id,empresa_id_digits`,
+    {
+      method: 'POST',
+      headers: buildServiceHeaders(secretKey, {
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      }),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(20_000),
+    }
+  );
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: 502,
+      outcome: 'upstream_error',
+      error: 'Não foi possível gravar o lote temporário da base de empresas.',
+    };
+  }
+
+  return {
+    ok: true,
+    received: rows.length,
+    valid: payload.length,
+    deduplicated,
+    skipped,
+    staged: payload.length,
+  };
+}
+
+export async function finalizeCatalogImport({ supabaseUrl, sessionId }) {
+  const secretKey = getSupabaseSecretKey();
+  if (!supabaseUrl || !secretKey) {
+    return {
+      ok: false,
+      status: 500,
+      outcome: 'misconfigured',
+      error: 'Serviço da base de empresas não configurado.',
+    };
+  }
+
+  if (!isValidUuid(sessionId)) {
+    return {
+      ok: false,
+      status: 400,
+      outcome: 'validation_error',
+      error: 'Sessão de importação inválida.',
+    };
+  }
+
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/rpc/finalize_company_catalog_import`,
+    {
+      method: 'POST',
+      headers: buildServiceHeaders(secretKey, {
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify({ p_session_id: sessionId.trim().toLowerCase() }),
+      signal: AbortSignal.timeout(45_000),
+    }
+  );
+
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    return {
+      ok: false,
+      status: 502,
+      outcome: 'upstream_error',
+      error:
+        errBody?.message ||
+        'Não foi possível concluir a substituição da base de empresas.',
+    };
+  }
+
+  const totalReplaced = await res.json().catch(() => 0);
+  return {
+    ok: true,
+    replaced: Number(totalReplaced || 0),
+  };
+}
+
+export async function cancelCatalogImport({ supabaseUrl, sessionId }) {
+  const secretKey = getSupabaseSecretKey();
+  if (!supabaseUrl || !secretKey) {
+    return {
+      ok: false,
+      status: 500,
+      outcome: 'misconfigured',
+      error: 'Serviço da base de empresas não configurado.',
+    };
+  }
+
+  if (!isValidUuid(sessionId)) {
+    return {
+      ok: false,
+      status: 400,
+      outcome: 'validation_error',
+      error: 'Sessão de importação inválida.',
+    };
+  }
+
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/rpc/cancel_company_catalog_import`,
+    {
+      method: 'POST',
+      headers: buildServiceHeaders(secretKey, {
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify({ p_session_id: sessionId.trim().toLowerCase() }),
+      signal: AbortSignal.timeout(10_000),
+    }
+  );
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: 502,
+      outcome: 'upstream_error',
+      error: 'Não foi possível limpar a sessão de importação.',
+    };
+  }
+
+  const deleted = await res.json().catch(() => 0);
+  return {
+    ok: true,
+    deleted: Number(deleted || 0),
+  };
+}
+
 export async function upsertCatalogBatch({ supabaseUrl, rows, importedByUserId }) {
   const secretKey = getSupabaseSecretKey();
   if (!supabaseUrl || !secretKey) {

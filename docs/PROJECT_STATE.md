@@ -117,7 +117,7 @@ A base de infraestrutura, o domínio customizado (`rev.revbox.com.br`), o Auth G
   - **Modal Centralizado Amplo de 3 Folhas + Pílula Flutuante *Dynamic Island* (`#call-dock`):** **Folha 1** (`Dados da importação`), **Folha 2** (`Inserções & Trabalho` com **Ligar via GoTo** por usuário via OAuth 2.0 + WebRTC embarcado na pílula não-bloqueante no centro superior, **Contatos encontrados** adicionais e **Registrar interação** para `WhatsApp`, `Ligação`, `E-mail`, `Reunião` e `Nota`), **Folha 3** (`Histórico` em timeline vertical) e seletor discreto de **Responsável** com salvamento imediato no rodapé.
 - **Submódulo `Configurações → Usuários`, `Base de empresas` & `Lista de prospecção` (`#configuracoes/usuarios` · `#configuracoes/base` · `#configuracoes/lista`):**
   - Listagem e CRUD autenticados (`GET/POST/PATCH/DELETE /api/users`) protegidos por JWT + RLS por módulo, com checkboxes de **Módulos de acesso** (`Prospecção`, `Configurações`), coluna **Acesso** e trava anti-auto-remoção de `Configurações`.
-  - Importação de base CSV em lotes (`186.308` empresas carregadas em `public.company_catalog`) e importação da lista de prospecção em lotes (`public.prospect_queue`) com substituição da fila pendente anterior.
+  - Importação da base de empresas em lotes (`public.company_catalog` com `186.308` empresas) com **substituição atômica via staging** (`public.company_catalog_staging` + `finalize_company_catalog_import`, mantendo a base online durante o envio e intacta em caso de cancelamento) e importação da lista de prospecção em lotes (`public.prospect_queue`) com substituição da fila pendente anterior.
 
 ---
 

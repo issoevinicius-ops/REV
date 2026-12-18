@@ -39,6 +39,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
   const resetBtn = document.getElementById('csv-reset-btn');
 
   let statsLoaded = false;
+  let totalCompaniesCount = 0;
   let selectedFile = null;
   let parsedMeta = null;
   let isImporting = false;
@@ -84,7 +85,8 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     if (statsLoaded && !force) return;
     try {
       const data = await apiJson('/api/catalog');
-      countBadge.textContent = formatNumber(data?.total_companies || 0);
+      totalCompaniesCount = Number(data?.total_companies || 0);
+      countBadge.textContent = formatNumber(totalCompaniesCount);
       lastSyncEl.textContent = formatSyncDateTime(data?.last_updated_at);
       statsLoaded = true;
     } catch {
@@ -113,10 +115,11 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     const encodingLabel = inspection.encoding === 'windows-1252' ? 'Windows-1252' : 'UTF-8';
     fileNameEl.textContent = file.name;
     fileStatsEl.textContent = `${formatBytes(file.size)} · ${encodingLabel} · Separador "${inspection.delimiter}" · 12 colunas validadas`;
+    startBtn.textContent = totalCompaniesCount > 0 ? 'Substituir base' : 'Importar base';
     setStage('ready');
   }
 
-  async function sendBatchWithRetry(rows, signal) {
+  async function sendBatchWithRetry(rows, sessionId, signal) {
     let attempt = 0;
     while (true) {
       try {
@@ -124,7 +127,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal,
-          body: JSON.stringify({ rows }),
+          body: JSON.stringify({ action: 'stage', session_id: sessionId, rows }),
         });
       } catch (err) {
         if (err.name === 'AbortError' || signal?.aborted) throw err;
@@ -137,18 +140,33 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     }
   }
 
+  async function cancelStagingSession(sessionId) {
+    try {
+      await apiJson('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(5000),
+        body: JSON.stringify({ action: 'cancel', session_id: sessionId }),
+      });
+    } catch {
+      // Best-effort cleanup; staging rows also expire automatically
+    }
+  }
+
   async function startImport() {
     if (!selectedFile || !parsedMeta || isImporting) return;
 
+    const sessionId = crypto.randomUUID();
     isImporting = true;
     abortController = new AbortController();
+    cancelBtn.disabled = false;
     window.addEventListener('beforeunload', handleBeforeUnload);
     showError('');
     setStage('progress');
 
     let bytesRead = 0;
     let batchNumber = 0;
-    let totalUpserted = 0;
+    let totalStaged = 0;
     let totalDedup = 0;
     let totalSkipped = 0;
     let totalSent = 0;
@@ -190,9 +208,9 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
           progressLabelEl.textContent = `Enviando lote ${batchNumber}…`;
           updateProgressUI();
 
-          const res = await sendBatchWithRetry(batch, abortController.signal);
+          const res = await sendBatchWithRetry(batch, sessionId, abortController.signal);
           totalSent += batch.length;
-          totalUpserted += Number(res?.upserted || 0);
+          totalStaged += Number(res?.staged ?? res?.upserted ?? 0);
           totalDedup += Number(res?.deduplicated || 0);
           totalSkipped += Number(res?.skipped || 0);
           batch = [];
@@ -205,15 +223,32 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
         progressLabelEl.textContent = `Enviando lote final (${batchNumber})…`;
         updateProgressUI();
 
-        const res = await sendBatchWithRetry(batch, abortController.signal);
+        const res = await sendBatchWithRetry(batch, sessionId, abortController.signal);
         totalSent += batch.length;
-        totalUpserted += Number(res?.upserted || 0);
+        totalStaged += Number(res?.staged ?? res?.upserted ?? 0);
         totalDedup += Number(res?.deduplicated || 0);
         totalSkipped += Number(res?.skipped || 0);
       }
 
-      progressFillEl.style.width = '100%';
-      progressBarWrap.setAttribute('aria-valuenow', '100');
+      if (!abortController.signal.aborted) {
+        if (totalStaged === 0) {
+          throw new Error('Nenhuma empresa válida encontrada no arquivo CSV.');
+        }
+
+        cancelBtn.disabled = true;
+        progressLabelEl.textContent = 'Substituindo base de empresas…';
+        batchDetailEl.textContent = 'Aplicando troca atômica no banco…';
+        progressFillEl.style.width = '100%';
+        progressBarWrap.setAttribute('aria-valuenow', '100');
+
+        const finalRes = await apiJson('/api/catalog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(50_000),
+          body: JSON.stringify({ action: 'finalize', session_id: sessionId }),
+        });
+        totalStaged = Number(finalRes?.replaced ?? totalStaged);
+      }
     } catch (err) {
       if (err.name === 'AbortError') {
         cancelled = true;
@@ -222,29 +257,34 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
         showError(err.message || 'Falha ao enviar lote para a base de empresas.');
       }
     } finally {
+      cancelBtn.disabled = false;
       isImporting = false;
       abortController = null;
       window.removeEventListener('beforeunload', handleBeforeUnload);
     }
 
-      if (abortedByReset) {
-        abortedByReset = false;
-        return;
-      }
-
-      resultTitleEl.textContent = cancelled
-        ? 'Importação cancelada pelo usuário'
-        : failed
-          ? `Importação interrompida no lote ${batchNumber}`
-          : 'Importação concluída';
-      resUpsertedEl.textContent = formatNumber(totalUpserted);
-      resDedupEl.textContent = formatNumber(totalDedup);
-      resSkippedEl.textContent = formatNumber(totalSkipped);
-      setStage('result');
-
-      await loadStats(true);
-      onCompaniesUpdated?.();
+    if ((cancelled || failed || abortedByReset) && batchNumber > 0) {
+      cancelStagingSession(sessionId);
     }
+
+    if (abortedByReset) {
+      abortedByReset = false;
+      return;
+    }
+
+    resultTitleEl.textContent = cancelled
+      ? 'Importação cancelada — base anterior mantida'
+      : failed
+        ? `Importação interrompida no lote ${batchNumber} — base anterior mantida`
+        : 'Base substituída com sucesso';
+    resUpsertedEl.textContent = formatNumber(totalStaged);
+    resDedupEl.textContent = formatNumber(totalDedup);
+    resSkippedEl.textContent = formatNumber(totalSkipped);
+    setStage('result');
+
+    await loadStats(true);
+    onCompaniesUpdated?.();
+  }
 
   function resetSelection(force = false) {
     if (isImporting && !force) return;
@@ -303,6 +343,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     isImporting: () => isImporting,
     reset: () => {
       statsLoaded = false;
+      totalCompaniesCount = 0;
       abortedByReset = isImporting;
       abortController?.abort();
       resetSelection(true);
