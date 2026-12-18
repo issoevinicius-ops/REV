@@ -62,7 +62,29 @@ export const TICKET_SELECT = [
 
 export const TICKET_LIST_SELECT = 'id,ticket_number,status';
 
+export const PHONE_VERIFICATION_SELECT = [
+  'id',
+  'prospect_id',
+  'phone_digits',
+  'status',
+  'contact_id',
+  'verified_by_user_id',
+  'verified_at',
+  'created_at',
+  'updated_at',
+].join(',');
+
+export const PHONE_VERIFICATION_LIST_SELECT = 'id,phone_digits,status,verified_at';
+
 export const MANUAL_EVENT_TYPES = new Set(['call', 'whatsapp', 'email', 'meeting', 'note']);
+
+export function normalizePhoneDigits(raw) {
+  let digits = String(raw ?? '').replace(/\D/g, '');
+  if (digits.length >= 12 && digits.startsWith('55')) {
+    digits = digits.slice(2);
+  }
+  return digits;
+}
 
 export function buildUsersMap(users) {
   const map = new Map();
@@ -110,6 +132,14 @@ export function attachTicketUsers(row, usersMap) {
     ...row,
     created_by: row.created_by_user_id ? usersMap.get(row.created_by_user_id) || null : null,
     closed_by: row.closed_by_user_id ? usersMap.get(row.closed_by_user_id) || null : null,
+  };
+}
+
+export function attachPhoneVerificationUsers(row, usersMap) {
+  if (!row) return row;
+  return {
+    ...row,
+    verified_by: row.verified_by_user_id ? usersMap.get(row.verified_by_user_id) || null : null,
   };
 }
 

@@ -3,6 +3,7 @@ import { authenticateRequest, buildUserHeaders, hasModuleAccess } from '../_lib/
 import {
   attachContactUsers,
   attachInteractionUsers,
+  attachPhoneVerificationUsers,
   attachTicketUsers,
   attachUsers,
   buildUsersMap,
@@ -12,6 +13,7 @@ import {
   parseNotes,
   parseOwnerId,
   parseProspectIdFromRequest,
+  PHONE_VERIFICATION_SELECT,
   PROSPECT_SELECT,
   TICKET_SELECT,
 } from '../_lib/prospects.js';
@@ -58,6 +60,7 @@ export default {
           `contacts:prospect_contacts(${CONTACT_SELECT})`,
           `interactions:prospect_interactions(${INTERACTION_SELECT})`,
           `tickets:prospect_tickets(${TICKET_SELECT})`,
+          `phone_verifications:prospect_phone_verifications(${PHONE_VERIFICATION_SELECT})`,
         ].join(',');
 
         const queryUrl =
@@ -66,6 +69,7 @@ export default {
           `&contacts.order=created_at.desc,id.desc` +
           `&interactions.order=created_at.desc,id.desc` +
           `&tickets.order=status.desc,created_at.desc,id.desc` +
+          `&phone_verifications.order=verified_at.desc,id.desc` +
           `&limit=1`;
 
         const res = await fetch(queryUrl, {
@@ -95,16 +99,28 @@ export default {
         const rawContacts = Array.isArray(raw.contacts) ? raw.contacts : [];
         const rawInteractions = Array.isArray(raw.interactions) ? raw.interactions : [];
         const rawTickets = Array.isArray(raw.tickets) ? raw.tickets : [];
-        const { contacts: _c, interactions: _i, tickets: _t, ...prospectRow } = raw;
+        const rawVerifications = Array.isArray(raw.phone_verifications)
+          ? raw.phone_verifications
+          : [];
+        const {
+          contacts: _c,
+          interactions: _i,
+          tickets: _t,
+          phone_verifications: _pv,
+          ...prospectRow
+        } = raw;
 
         const prospect = attachUsers(prospectRow, usersMap);
         const contacts = rawContacts.map((c) => attachContactUsers(c, usersMap));
         const interactions = rawInteractions.map((item) => attachInteractionUsers(item, usersMap));
         const tickets = rawTickets.map((t) => attachTicketUsers(t, usersMap));
+        const phone_verifications = rawVerifications.map((pv) =>
+          attachPhoneVerificationUsers(pv, usersMap)
+        );
 
         metric('prospects.operations', 1, { operation, outcome: 'success' });
         return Response.json(
-          { prospect, contacts, interactions, tickets },
+          { prospect, contacts, interactions, tickets, phone_verifications },
           { status: 200, headers: NO_STORE }
         );
       }

@@ -92,7 +92,23 @@ export function createProspectsApi(apiFetch) {
         contacts: Array.isArray(payload.contacts) ? payload.contacts : [],
         interactions: Array.isArray(payload.interactions) ? payload.interactions : [],
         tickets: Array.isArray(payload.tickets) ? payload.tickets : [],
+        phone_verifications: Array.isArray(payload.phone_verifications)
+          ? payload.phone_verifications
+          : [],
       };
+    },
+
+    async setPhoneStatus(prospectId, { phone, status, contact_id = null }) {
+      const res = await apiFetch(`/api/prospects/${prospectId}/phone-status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, status, contact_id }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Não foi possível salvar a verificação do telefone.');
+      }
+      return payload;
     },
 
     async createContact(prospectId, { name, role, phone, email }) {

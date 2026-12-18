@@ -905,6 +905,20 @@
     <div id="call-popover" class="call-popover is-hidden">
       <p id="call-modal-phone" class="call-popover-phone"></p>
       <div id="call-modal-error" class="call-error-banner is-hidden" role="alert"></div>
+      <div id="call-verify-wrap" class="call-verify-wrap is-hidden" role="region" aria-label="Verificação pós-ligação">
+        <p id="call-verify-question" class="call-verify-question">Este telefone é válido?</p>
+        <div class="call-verify-actions" role="group" aria-label="Confirmar validade do telefone">
+          <button id="call-verify-valid-btn" class="call-verify-btn is-valid" type="button">
+            <span aria-hidden="true">✓</span>
+            <span>Válido</span>
+          </button>
+          <button id="call-verify-invalid-btn" class="call-verify-btn is-invalid" type="button">
+            <span aria-hidden="true">✕</span>
+            <span>Inválido</span>
+          </button>
+          <button id="call-verify-skip-btn" class="call-verify-skip-btn" type="button">Agora não</button>
+        </div>
+      </div>
       <div id="call-close-wrap" class="call-close-wrap is-hidden">
         <button id="call-connect-goto-btn" class="btn-primary btn-compact is-hidden" type="button">Conectar GoTo</button>
         <button id="call-close-btn" class="btn-secondary btn-compact" type="button">Fechar</button>

@@ -5,6 +5,7 @@ import {
   formatPlan,
   getPrimaryContact,
   humanizeCompanyName,
+  normalizePhoneKey,
   onlyDigits,
   parseLogistics,
   parseStores,
@@ -85,18 +86,47 @@ export function createProspectsModule({
 
   let drawer = null;
 
+  function handlePhoneStatusUpdated(payload) {
+    if (!payload?.prospectId) return;
+    const phoneKey = normalizePhoneKey(payload.phone || payload.verification?.phone_digits);
+    if (!phoneKey) return;
+
+    opportunitiesCache = opportunitiesCache.map((item) => {
+      if (item.id !== payload.prospectId) return item;
+      const existing = Array.isArray(item.phone_verifications) ? item.phone_verifications : [];
+      const filtered = existing.filter((pv) => normalizePhoneKey(pv.phone_digits) !== phoneKey);
+      const nextList =
+        payload.status === null
+          ? filtered
+          : [
+              payload.verification || {
+                phone_digits: phoneKey,
+                status: payload.status,
+                verified_at: new Date().toISOString(),
+              },
+              ...filtered,
+            ];
+      return { ...item, phone_verifications: nextList };
+    });
+
+    render();
+    drawer?.applyPhoneStatusUpdate?.(payload);
+  }
+
   const callDock = createCallDock({
     api,
     onGoToConnected: (status) => updateGoToPill(status),
     onInteractionLogged: (prospectId, interaction) => {
       drawer?.appendInteractionIfOpen(prospectId, interaction);
     },
+    onPhoneStatusUpdated: handlePhoneStatusUpdated,
   });
 
   drawer = createOpportunityDrawer({
     api,
     getUsers,
     onStartCall: (params) => callDock.startCall(params),
+    onPhoneStatusUpdated: handlePhoneStatusUpdated,
     onUpdated: (updated) => {
       opportunitiesCache = opportunitiesCache.map((item) =>
         item.id === updated.id ? updated : item
@@ -349,14 +379,30 @@ export function createProspectsModule({
         : '';
 
     const primaryContact = getPrimaryContact(opp);
+    const validityMarkHtml =
+      primaryContact?.validity === 'valid'
+        ? `<span class="opp-contact-valid-mark" title="Telefone validado" aria-label="Telefone validado"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+        : primaryContact?.validity === 'invalid'
+          ? `<span class="opp-contact-invalid-mark" title="Telefone marcado como inválido" aria-label="Telefone inválido"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.25 4.25 11.75 11.75M11.75 4.25 4.25 11.75" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></span>`
+          : '';
+    const contactStateClass =
+      primaryContact?.validity === 'invalid' ? 'is-invalid' : '';
+    const contactTitle =
+      primaryContact?.validity === 'valid'
+        ? `${primaryContact.value} (validado)`
+        : primaryContact?.validity === 'invalid'
+          ? `${primaryContact.value} (inválido)`
+          : primaryContact?.value || '';
+
     const contactHtml = primaryContact
-      ? `<span class="opp-card-contact" title="${escapeHtml(primaryContact.value)}">
+      ? `<span class="opp-card-contact ${contactStateClass}" title="${escapeHtml(contactTitle)}">
           ${
             primaryContact.type === 'phone'
               ? `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.3 2.5h2.1l.9 2.5-1.3 1.1a8.2 8.2 0 0 0 3.9 3.9l1.1-1.3 2.5.9v2.1c0 .7-.6 1.3-1.3 1.3A9.7 9.7 0 0 1 3 3.8c0-.7.6-1.3 1.3-1.3Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`
               : `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.25" y="3.5" width="11.5" height="9" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M2.75 4.5 8 8.5l5.25-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
           }
           <span>${escapeHtml(primaryContact.value)}</span>
+          ${validityMarkHtml}
         </span>`
       : `<span class="opp-card-contact is-muted">ID ${escapeHtml(idFormatted)}</span>`;
 

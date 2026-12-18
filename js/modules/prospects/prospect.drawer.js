@@ -7,6 +7,7 @@ import {
   formatPlan,
   formatShortDate,
   humanizeCompanyName,
+  normalizePhoneKey,
   onlyDigits,
   parseLogistics,
   parseStores,
@@ -67,12 +68,20 @@ const EVENT_TYPE_META = {
   ticket_closed: { label: 'Ticket encerrado', tone: 'system' },
   ticket_reopened: { label: 'Ticket reaberto', tone: 'system' },
   ticket_removed: { label: 'Ticket removido', tone: 'system' },
+  phone_verified: { label: 'Telefone válido', tone: 'system' },
+  phone_invalidated: { label: 'Telefone inválido', tone: 'system' },
+  phone_verification_cleared: { label: 'Verificação', tone: 'system' },
 };
 
 function getTimelineIconSvg(eventType) {
   if (eventType === 'whatsapp') return WHATSAPP_ICON_SVG;
   if (eventType === 'email') return MAIL_ICON_SVG;
-  if (eventType === 'call') {
+  if (
+    eventType === 'call' ||
+    eventType === 'phone_verified' ||
+    eventType === 'phone_invalidated' ||
+    eventType === 'phone_verification_cleared'
+  ) {
     return CALL_ICON_SVG;
   }
   if (
@@ -122,7 +131,14 @@ function buildWhatsAppUrl(phone) {
   return `https://wa.me/${withCountry}`;
 }
 
-export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall, onTicketsChanged }) {
+export function createOpportunityDrawer({
+  api,
+  getUsers,
+  onUpdated,
+  onStartCall,
+  onTicketsChanged,
+  onPhoneStatusUpdated,
+}) {
   const backdrop = document.getElementById('opp-drawer-backdrop');
   const modalEl = backdrop.querySelector('.opp-modal');
   const closeBtn = document.getElementById('close-opp-drawer-btn');
@@ -175,6 +191,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
   let activeOpportunity = null;
   let extraContactsCache = [];
   let ticketsCache = [];
+  let phoneVerificationsCache = [];
   let interactionsCache = [];
   let activeEventType = 'whatsapp';
   let activeRequestToken = 0;
@@ -183,6 +200,72 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
   let isSavingTicket = false;
   let isSavingInteraction = false;
   let drawerSessionId = 0;
+
+  function getPhoneStatusRecord(rawPhone) {
+    const key = normalizePhoneKey(rawPhone);
+    if (!key) return null;
+    return (
+      phoneVerificationsCache.find((pv) => normalizePhoneKey(pv.phone_digits) === key) || null
+    );
+  }
+
+  function renderPhoneValidityBadge(rawPhone, contactId = null) {
+    const key = normalizePhoneKey(rawPhone);
+    if (!key || key.length < 8) return '';
+    const record = getPhoneStatusRecord(key);
+    const contactAttr = contactId ? `data-contact-id="${contactId}"` : '';
+
+    if (record?.status === 'valid' || record?.status === 'invalid') {
+      const isValid = record.status === 'valid';
+      const who = record.verified_by
+        ? `${record.verified_by.first_name || ''} ${record.verified_by.last_name || ''}`.trim() ||
+          record.verified_by.email
+        : '';
+      const when = record.verified_at ? formatShortDate(record.verified_at) : '';
+      const auditMeta = [who && `por ${who}`, when && `em ${when}`].filter(Boolean).join(' ');
+      const titleText = isValid
+        ? `Telefone válido${auditMeta ? ` (${auditMeta})` : ''} · Clique para alterar`
+        : `Telefone inválido${auditMeta ? ` (${auditMeta})` : ''} · Clique para alterar`;
+
+      return `
+        <button
+          type="button"
+          class="contact-validity-pill ${isValid ? 'is-valid' : 'is-invalid'}"
+          data-cycle-phone="${escapeHtml(rawPhone)}"
+          data-phone-status="${record.status}"
+          ${contactAttr}
+          title="${escapeHtml(titleText)}"
+          aria-label="${escapeHtml(titleText)}"
+        >
+          <span aria-hidden="true">${isValid ? '✓' : '✕'}</span>
+          <span>${isValid ? 'Válido' : 'Inválido'}</span>
+        </button>
+      `;
+    }
+
+    return `
+      <span class="contact-validity-quick" role="group" aria-label="Validar telefone ${escapeHtml(rawPhone)}">
+        <button
+          type="button"
+          class="contact-validity-quick-btn is-valid"
+          data-verify-phone="${escapeHtml(rawPhone)}"
+          data-verify-status="valid"
+          ${contactAttr}
+          title="Marcar telefone como válido"
+          aria-label="Marcar telefone ${escapeHtml(rawPhone)} como válido"
+        >✓</button>
+        <button
+          type="button"
+          class="contact-validity-quick-btn is-invalid"
+          data-verify-phone="${escapeHtml(rawPhone)}"
+          data-verify-status="invalid"
+          ${contactAttr}
+          title="Marcar telefone como inválido"
+          aria-label="Marcar telefone ${escapeHtml(rawPhone)} como inválido"
+        >✕</button>
+      </span>
+    `;
+  }
 
   function setStatus(text, options = false) {
     const isError = typeof options === 'boolean' ? options : Boolean(options?.error);
@@ -244,14 +327,23 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
     extraContactsList.innerHTML = extraContactsCache
       .map((c) => {
         const waUrl = c.phone ? buildWhatsAppUrl(c.phone) : null;
-        const metaParts = [c.phone, c.email].filter(Boolean).map(escapeHtml).join(' · ');
+        const phoneRecord = c.phone ? getPhoneStatusRecord(c.phone) : null;
+        const isInvalidPhone = phoneRecord?.status === 'invalid';
+        const validityBadge = c.phone ? renderPhoneValidityBadge(c.phone, c.id) : '';
+        const metaParts = [
+          c.phone ? `<span class="contact-phone-text">${escapeHtml(c.phone)}</span>` : '',
+          c.email ? `<span>${escapeHtml(c.email)}</span>` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
 
         return `
-          <div class="contact-row" data-contact-id="${c.id}">
+          <div class="contact-row ${isInvalidPhone ? 'is-invalid-phone' : ''}" data-contact-id="${c.id}">
             <div class="contact-row-stack">
               <div class="contact-person-head">
                 <span class="contact-person-name">${escapeHtml(c.name)}</span>
                 ${c.role ? `<span class="contact-tag">${escapeHtml(c.role)}</span>` : ''}
+                ${validityBadge}
               </div>
               ${metaParts ? `<span class="contact-person-meta">${metaParts}</span>` : ''}
             </div>
@@ -259,7 +351,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
             <div class="contact-row-actions">
               ${
                 c.phone
-                  ? `<button class="contact-action-btn is-call" type="button" data-call-phone="${escapeHtml(c.phone)}" data-call-name="${escapeHtml(c.name || '')}" title="Ligar via GoTo" aria-label="Ligar via GoTo para ${escapeHtml(c.name || c.phone)}">${CALL_ICON_SVG}</button>`
+                  ? `<button class="contact-action-btn is-call" type="button" data-call-phone="${escapeHtml(c.phone)}" data-call-contact-id="${c.id}" data-call-name="${escapeHtml(c.name || '')}" title="Ligar via GoTo" aria-label="Ligar via GoTo para ${escapeHtml(c.name || c.phone)}">${CALL_ICON_SVG}</button>`
                   : ''
               }
               ${
@@ -495,15 +587,19 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
 
     for (const p of phones) {
       const companyName = humanizeCompanyName(opp.empresa_nome) || '';
+      const phoneRecord = getPhoneStatusRecord(p.value);
+      const isInvalidPhone = phoneRecord?.status === 'invalid';
+      const validityBadge = renderPhoneValidityBadge(p.value, null);
       const waBtn = p.whatsappUrl
         ? `<a class="contact-action-btn is-whatsapp" href="${escapeHtml(p.whatsappUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir no WhatsApp" aria-label="Abrir WhatsApp para ${escapeHtml(p.value)}">${WHATSAPP_ICON_SVG}</a>`
         : '';
 
       contactRows.push(`
-        <div class="contact-row">
+        <div class="contact-row ${isInvalidPhone ? 'is-invalid-phone' : ''}">
           <div class="contact-row-main">
             <span class="contact-value">${escapeHtml(p.value)}</span>
             <span class="contact-tag">${escapeHtml(p.tag)}</span>
+            ${validityBadge}
           </div>
           <div class="contact-row-actions">
             <button class="contact-action-btn is-call" type="button" data-call-phone="${escapeHtml(p.value)}" data-call-name="${escapeHtml(companyName)}" title="Ligar via GoTo" aria-label="Ligar via GoTo para ${escapeHtml(p.value)}">
@@ -573,14 +669,20 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
         return;
       }
 
+      phoneVerificationsCache = Array.isArray(details.phone_verifications)
+        ? details.phone_verifications
+        : [];
+      extraContactsCache = details.contacts;
+      ticketsCache = details.tickets;
+      interactionsCache = details.interactions;
+
       if (details.prospect) {
         activeOpportunity = details.prospect;
         renderImportSheet(details.prospect);
         onUpdated?.(details.prospect);
+      } else {
+        renderImportSheet(activeOpportunity);
       }
-      extraContactsCache = details.contacts;
-      ticketsCache = details.tickets;
-      interactionsCache = details.interactions;
       renderExtraContacts();
       renderTickets();
       renderTimeline({ isLoading: false });
@@ -598,6 +700,9 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
     activeOpportunity = opp;
     extraContactsCache = [];
     ticketsCache = [];
+    phoneVerificationsCache = Array.isArray(opp.phone_verifications)
+      ? opp.phone_verifications
+      : [];
     interactionsCache = [];
     setActiveSheet('work');
     setActiveEventType('whatsapp');
@@ -623,6 +728,7 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
     activeOpportunity = null;
     extraContactsCache = [];
     ticketsCache = [];
+    phoneVerificationsCache = [];
     interactionsCache = [];
     toggleExtraContactForm(false);
     toggleTicketForm(false);
@@ -724,22 +830,106 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
     if (!phone) return;
 
     const targetProspectId = activeOpportunity.id;
+    const contactId = btn.dataset.callContactId ? Number(btn.dataset.callContactId) : null;
     const contactName = btn.dataset.callName || '';
     const companyName = humanizeCompanyName(activeOpportunity.empresa_nome) || '';
 
     onStartCall?.({
       prospectId: targetProspectId,
       phone,
+      contactId,
       contactName,
       companyName,
     });
   }
 
-  // One-click call, copy, ticket actions & contact deletion delegation
+  async function savePhoneVerification({ phone, status, contactId = null, triggerBtn = null }) {
+    if (!activeOpportunity || !phone) return;
+    const targetId = activeOpportunity.id;
+    const sessionId = drawerSessionId;
+    if (triggerBtn) triggerBtn.disabled = true;
+
+    try {
+      const result = await api.setPhoneStatus(targetId, {
+        phone,
+        status,
+        contact_id: contactId,
+      });
+
+      if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) {
+        return;
+      }
+
+      const phoneKey = normalizePhoneKey(phone);
+      const filtered = phoneVerificationsCache.filter(
+        (pv) => normalizePhoneKey(pv.phone_digits) !== phoneKey
+      );
+      phoneVerificationsCache =
+        status === null
+          ? filtered
+          : [
+              result?.verification || {
+                phone_digits: phoneKey,
+                status,
+                contact_id: contactId,
+                verified_at: new Date().toISOString(),
+              },
+              ...filtered,
+            ];
+
+      renderImportSheet(activeOpportunity);
+      renderExtraContacts();
+      onPhoneStatusUpdated?.({
+        prospectId: targetId,
+        phone,
+        contactId,
+        status,
+        verification: result?.verification || null,
+      });
+      setStatus(
+        status === 'valid'
+          ? 'Telefone marcado como válido.'
+          : status === 'invalid'
+            ? 'Telefone marcado como inválido.'
+            : 'Verificação do telefone removida.'
+      );
+      refreshDetails(targetId);
+    } catch (err) {
+      if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) return;
+      if (triggerBtn) triggerBtn.disabled = false;
+      setStatus(err.message || 'Erro ao verificar telefone.', true);
+    }
+  }
+
+  // One-click call, copy, phone verification, ticket actions & contact deletion delegation
   backdrop.addEventListener('click', async (e) => {
     const callBtn = e.target.closest('[data-call-phone]');
     if (callBtn && activeOpportunity) {
       handleCallClick(callBtn);
+      return;
+    }
+
+    const verifyBtn = e.target.closest('[data-verify-phone]');
+    if (verifyBtn && activeOpportunity) {
+      const phone = verifyBtn.dataset.verifyPhone || '';
+      const status = verifyBtn.dataset.verifyStatus || '';
+      const contactId = verifyBtn.dataset.contactId ? Number(verifyBtn.dataset.contactId) : null;
+      if (phone && (status === 'valid' || status === 'invalid')) {
+        savePhoneVerification({ phone, status, contactId, triggerBtn: verifyBtn });
+      }
+      return;
+    }
+
+    const cycleBtn = e.target.closest('[data-cycle-phone]');
+    if (cycleBtn && activeOpportunity) {
+      const phone = cycleBtn.dataset.cyclePhone || '';
+      const currentStatus = cycleBtn.dataset.phoneStatus || '';
+      const contactId = cycleBtn.dataset.contactId ? Number(cycleBtn.dataset.contactId) : null;
+      const nextStatus =
+        currentStatus === 'valid' ? 'invalid' : currentStatus === 'invalid' ? null : 'valid';
+      if (phone) {
+        savePhoneVerification({ phone, status: nextStatus, contactId, triggerBtn: cycleBtn });
+      }
       return;
     }
 
@@ -961,6 +1151,31 @@ export function createOpportunityDrawer({ api, getUsers, onUpdated, onStartCall,
         interactionsCache = [interaction, ...interactionsCache];
         renderTimeline({ isLoading: false });
       }
+    },
+    applyPhoneStatusUpdate: (payload) => {
+      if (!payload || activeOpportunity?.id !== payload.prospectId) return;
+      const phoneKey = normalizePhoneKey(payload.phone || payload.verification?.phone_digits);
+      if (!phoneKey) return;
+
+      const filtered = phoneVerificationsCache.filter(
+        (pv) => normalizePhoneKey(pv.phone_digits) !== phoneKey
+      );
+      phoneVerificationsCache =
+        payload.status === null
+          ? filtered
+          : [
+              payload.verification || {
+                phone_digits: phoneKey,
+                status: payload.status,
+                contact_id: payload.contactId || null,
+                verified_at: new Date().toISOString(),
+              },
+              ...filtered,
+            ];
+
+      renderImportSheet(activeOpportunity);
+      renderExtraContacts();
+      refreshDetails(payload.prospectId);
     },
     refreshUsers: () => {
       if (activeOpportunity) {

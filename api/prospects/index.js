@@ -7,6 +7,7 @@ import {
   NO_STORE,
   parseNotes,
   parseOwnerId,
+  PHONE_VERIFICATION_LIST_SELECT,
   PROSPECT_SELECT,
   TICKET_LIST_SELECT,
 } from '../_lib/prospects.js';
@@ -44,9 +45,9 @@ export default {
       const usersMap = buildUsersMap(users);
 
       if (method === 'GET') {
-        const listSelect = `${PROSPECT_SELECT},tickets:prospect_tickets(${TICKET_LIST_SELECT})`;
+        const listSelect = `${PROSPECT_SELECT},tickets:prospect_tickets(${TICKET_LIST_SELECT}),phone_verifications:prospect_phone_verifications(${PHONE_VERIFICATION_LIST_SELECT})`;
         const res = await fetch(
-          `${supabaseUrl}/rest/v1/prospects?select=${listSelect}&order=created_at.desc,id.desc`,
+          `${supabaseUrl}/rest/v1/prospects?select=${listSelect}&order=created_at.desc,id.desc&phone_verifications.order=verified_at.desc,id.desc`,
           {
             method: 'GET',
             headers: buildUserHeaders(supabaseKey, accessToken),

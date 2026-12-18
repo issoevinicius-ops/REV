@@ -407,6 +407,30 @@
   line-height: 1;
 }
 
+.opp-contact-valid-mark {
+  width: 12px;
+  height: 12px;
+  color: #137333;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.opp-contact-invalid-mark {
+  width: 12px;
+  height: 12px;
+  color: #b31412;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.opp-card-contact.is-invalid span {
+  color: var(--ink-secondary);
+}
+
 .opp-card-chevron {
   color: var(--ink-tertiary);
   transition: color 140ms ease, transform 140ms ease;
@@ -964,6 +988,106 @@
   border-radius: 5px;
   background: var(--bg-pill);
   color: var(--ink-tertiary);
+}
+
+.contact-validity-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.contact-validity-pill:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.contact-validity-pill.is-valid {
+  background: #e6f4ea;
+  border: 1px solid rgba(19, 115, 51, 0.16);
+  color: #137333;
+}
+
+.contact-validity-pill.is-valid:hover:not(:disabled) {
+  background: #d7eedf;
+  color: #0f5c28;
+}
+
+.contact-validity-pill.is-invalid {
+  background: #fce8e6;
+  border: 1px solid rgba(197, 34, 31, 0.18);
+  color: #b31412;
+}
+
+.contact-validity-pill.is-invalid:hover:not(:disabled) {
+  background: #f9d7d4;
+  color: #a50e0e;
+}
+
+.contact-validity-quick {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-hairline);
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.contact-row:hover .contact-validity-quick,
+.contact-row:focus-within .contact-validity-quick {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .contact-validity-quick {
+    opacity: 1;
+  }
+}
+
+.contact-validity-quick-btn {
+  width: 20px;
+  height: 16px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.contact-validity-quick-btn.is-valid:hover:not(:disabled) {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.contact-validity-quick-btn.is-invalid:hover:not(:disabled) {
+  background: #fce8e6;
+  color: #b31412;
+}
+
+.contact-row.is-invalid-phone .contact-value,
+.contact-row.is-invalid-phone .contact-phone-text {
+  color: var(--ink-secondary);
+}
+
+.contact-row.is-invalid-phone .contact-action-btn.is-call,
+.contact-row.is-invalid-phone .contact-action-btn.is-whatsapp {
+  opacity: 0.45;
 }
 
 .contact-row-actions {
@@ -1831,6 +1955,83 @@
   font-size: 12.5px;
   line-height: 1.45;
   text-align: left;
+}
+
+.call-verify-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.call-verify-question {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.call-verify-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.call-verify-btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.call-verify-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.call-verify-btn.is-valid {
+  background: #e6f4ea;
+  border: 1px solid rgba(19, 115, 51, 0.18);
+  color: #137333;
+}
+
+.call-verify-btn.is-valid:hover:not(:disabled) {
+  background: #d7eedf;
+  color: #0f5c28;
+}
+
+.call-verify-btn.is-invalid {
+  background: #fce8e6;
+  border: 1px solid rgba(197, 34, 31, 0.2);
+  color: #b31412;
+}
+
+.call-verify-btn.is-invalid:hover:not(:disabled) {
+  background: #f9d7d4;
+  color: #a50e0e;
+}
+
+.call-verify-skip-btn {
+  margin-left: auto;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.call-verify-skip-btn:hover:not(:disabled) {
+  background: var(--state-hover);
+  color: var(--ink-primary);
 }
 
 .call-close-wrap {

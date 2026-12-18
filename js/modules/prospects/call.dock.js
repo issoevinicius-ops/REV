@@ -108,7 +108,7 @@ function parseWsCallEvent(msg) {
   return null;
 }
 
-export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
+export function createCallDock({ api, onGoToConnected, onInteractionLogged, onPhoneStatusUpdated }) {
   const dockEl = document.getElementById('call-dock');
   const avatarEl = document.getElementById('call-modal-avatar');
   const contactNameEl = document.getElementById('call-modal-contact-name');
@@ -116,6 +116,11 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
   const statusEl = document.getElementById('call-modal-status');
   const popoverEl = document.getElementById('call-popover');
   const errorEl = document.getElementById('call-modal-error');
+  const verifyWrap = document.getElementById('call-verify-wrap');
+  const verifyQuestionEl = document.getElementById('call-verify-question');
+  const verifyValidBtn = document.getElementById('call-verify-valid-btn');
+  const verifyInvalidBtn = document.getElementById('call-verify-invalid-btn');
+  const verifySkipBtn = document.getElementById('call-verify-skip-btn');
   const muteBtn = document.getElementById('call-mute-btn');
   const hangupBtn = document.getElementById('call-hangup-btn');
   const closeWrap = document.getElementById('call-close-wrap');
@@ -131,6 +136,9 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
   let previousFocusEl = null;
   let lastCallParams = null;
   let isStartingCall = false;
+  let promptDismissTimer = null;
+  let pendingVerification = null;
+  let isSavingVerification = false;
 
   function setStatus(text, pillClass = 'is-connecting') {
     if (!statusEl) return;
@@ -139,7 +147,68 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
     statusEl.className = `call-pill-status ${pillClass}`;
   }
 
+  function clearPromptTimer() {
+    if (promptDismissTimer) {
+      clearTimeout(promptDismissTimer);
+      promptDismissTimer = null;
+    }
+  }
+
+  function schedulePromptDismiss(ms = 12_000) {
+    clearPromptTimer();
+    if (!pendingVerification) return;
+    promptDismissTimer = setTimeout(() => {
+      hideDock();
+    }, ms);
+  }
+
+  function showPostCallPrompt(state, durationSeconds) {
+    if (!verifyWrap || !popoverEl) {
+      hideDock();
+      return;
+    }
+
+    clearPromptTimer();
+    isSavingVerification = false;
+    pendingVerification = {
+      sessionId: state.sessionId,
+      prospectId: state.prospectId,
+      phone: state.phone,
+      contactId: state.contactId || null,
+      contactName: state.contactName || '',
+    };
+
+    const statusLabel =
+      durationSeconds > 0
+        ? `Encerrada · ${formatDuration(durationSeconds)}`
+        : 'Não atendida';
+    setStatus(statusLabel, 'is-ended');
+
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.classList.add('is-hidden');
+    }
+    if (connectGoToBtn) connectGoToBtn.classList.add('is-hidden');
+    if (closeWrap) closeWrap.classList.add('is-hidden');
+
+    if (verifyQuestionEl) {
+      verifyQuestionEl.textContent = state.contactName
+        ? `O telefone de ${state.contactName} é válido?`
+        : 'Este telefone é válido?';
+    }
+    if (verifyValidBtn) verifyValidBtn.disabled = false;
+    if (verifyInvalidBtn) verifyInvalidBtn.disabled = false;
+    if (verifySkipBtn) verifySkipBtn.disabled = false;
+
+    verifyWrap.classList.remove('is-hidden');
+    popoverEl.classList.remove('is-hidden');
+    schedulePromptDismiss(12_000);
+  }
+
   function showError(message, { showConnectGoTo = false } = {}) {
+    clearPromptTimer();
+    pendingVerification = null;
+    if (verifyWrap) verifyWrap.classList.add('is-hidden');
     if (errorEl) {
       errorEl.textContent = message || 'Não foi possível completar a ligação.';
       errorEl.classList.remove('is-hidden');
@@ -160,6 +229,9 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
   }
 
   function clearError() {
+    clearPromptTimer();
+    pendingVerification = null;
+    if (verifyWrap) verifyWrap.classList.add('is-hidden');
     if (errorEl) {
       errorEl.textContent = '';
       errorEl.classList.add('is-hidden');
@@ -341,6 +413,11 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
       return;
     }
 
+    if (state.callInitiated && state.prospectId && state.phone) {
+      showPostCallPrompt(state, durationSeconds);
+      return;
+    }
+
     hideDock();
   }
 
@@ -439,7 +516,7 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
     });
   }
 
-  async function startCall({ prospectId, phone, contactName, companyName }) {
+  async function startCall({ prospectId, phone, contactId = null, contactName, companyName }) {
     if (isStartingCall) return;
     isStartingCall = true;
     try {
@@ -449,7 +526,7 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
         });
       }
 
-      lastCallParams = { prospectId, phone, contactName, companyName };
+      lastCallParams = { prospectId, phone, contactId, contactName, companyName };
       const sessionId = ++callSessionId;
       if (activeState) {
         cleanupMediaAndTimers(activeState);
@@ -461,6 +538,7 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
       sessionId,
       prospectId,
       phone: String(phone || '').trim(),
+      contactId: contactId || null,
       contactName: (contactName || '').trim(),
       companyName: (companyName || '').trim(),
       deviceId: getOrCreateDeviceId(),
@@ -676,6 +754,81 @@ export function createCallDock({ api, onGoToConnected, onInteractionLogged }) {
       showError(err?.message || 'Não foi possível conectar sua conta GoTo Connect.', {
         showConnectGoTo: true,
       });
+    }
+  });
+
+  async function submitPostCallVerification(status) {
+    if (!pendingVerification || isSavingVerification) return;
+    const target = pendingVerification;
+    isSavingVerification = true;
+    clearPromptTimer();
+    if (verifyValidBtn) verifyValidBtn.disabled = true;
+    if (verifyInvalidBtn) verifyInvalidBtn.disabled = true;
+    if (verifySkipBtn) verifySkipBtn.disabled = true;
+    setStatus('Salvando…', 'is-connecting');
+
+    try {
+      const result = await api.setPhoneStatus(target.prospectId, {
+        phone: target.phone,
+        status,
+        contact_id: target.contactId,
+      });
+
+      if (target.sessionId !== callSessionId) return;
+
+      onPhoneStatusUpdated?.({
+        prospectId: target.prospectId,
+        phone: target.phone,
+        contactId: target.contactId,
+        status,
+        verification: result?.verification || null,
+      });
+
+      if (verifyWrap) verifyWrap.classList.add('is-hidden');
+      if (popoverEl) popoverEl.classList.add('is-hidden');
+      setStatus(
+        status === 'valid' ? 'Marcado como válido' : 'Marcado como inválido',
+        status === 'valid' ? 'is-active' : 'is-ended'
+      );
+
+      pendingVerification = null;
+      promptDismissTimer = setTimeout(() => {
+        if (target.sessionId === callSessionId) hideDock();
+      }, 750);
+    } catch (err) {
+      if (target.sessionId !== callSessionId) return;
+      isSavingVerification = false;
+      if (verifyValidBtn) verifyValidBtn.disabled = false;
+      if (verifyInvalidBtn) verifyInvalidBtn.disabled = false;
+      if (verifySkipBtn) verifySkipBtn.disabled = false;
+      setStatus('Erro ao salvar', 'is-error');
+      if (errorEl) {
+        errorEl.textContent = err?.message || 'Não foi possível salvar a verificação.';
+        errorEl.classList.remove('is-hidden');
+      }
+      schedulePromptDismiss(8_000);
+    }
+  }
+
+  verifyValidBtn?.addEventListener('click', () => submitPostCallVerification('valid'));
+  verifyInvalidBtn?.addEventListener('click', () => submitPostCallVerification('invalid'));
+  verifySkipBtn?.addEventListener('click', () => hideDock());
+
+  dockEl?.addEventListener('mouseenter', () => {
+    if (pendingVerification && !isSavingVerification) clearPromptTimer();
+  });
+
+  dockEl?.addEventListener('mouseleave', () => {
+    if (pendingVerification && !isSavingVerification) schedulePromptDismiss(4_000);
+  });
+
+  dockEl?.addEventListener('focusin', () => {
+    if (pendingVerification && !isSavingVerification) clearPromptTimer();
+  });
+
+  dockEl?.addEventListener('focusout', (e) => {
+    if (pendingVerification && !isSavingVerification && !dockEl.contains(e.relatedTarget)) {
+      schedulePromptDismiss(4_000);
     }
   });
 

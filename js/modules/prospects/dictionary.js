@@ -305,19 +305,67 @@ export function deduplicatePhones({ mobile, registrationMobile, phone }) {
   return list;
 }
 
+export function normalizePhoneKey(raw) {
+  let digits = onlyDigits(raw);
+  if (digits.length >= 12 && digits.startsWith('55')) {
+    digits = digits.slice(2);
+  }
+  return digits;
+}
+
+export function getPhoneVerification(opp, rawPhone) {
+  const key = normalizePhoneKey(rawPhone);
+  if (!key || !Array.isArray(opp?.phone_verifications)) return null;
+  return opp.phone_verifications.find((pv) => normalizePhoneKey(pv.phone_digits) === key) || null;
+}
+
 export function getPrimaryContact(opp) {
+  const verifications = Array.isArray(opp?.phone_verifications) ? opp.phone_verifications : [];
+  const validEntry = verifications.find((pv) => pv?.status === 'valid' && pv?.phone_digits);
+  if (validEntry) {
+    const parsed = formatPhoneBR(validEntry.phone_digits);
+    if (parsed) {
+      return {
+        type: 'phone',
+        value: parsed.formatted,
+        digits: parsed.digits,
+        validity: 'valid',
+      };
+    }
+  }
+
   const phones = deduplicatePhones({
     mobile: opp.empresa_celular,
     registrationMobile: opp.empresa_celular_inscricao,
     phone: opp.empresa_fone,
   });
-  if (phones.length > 0) {
-    return { type: 'phone', value: phones[0].value };
+
+  const nonInvalidPhone = phones.find((p) => {
+    const v = getPhoneVerification(opp, p.digits);
+    return v?.status !== 'invalid';
+  });
+
+  if (nonInvalidPhone) {
+    return {
+      type: 'phone',
+      value: nonInvalidPhone.value,
+      digits: nonInvalidPhone.digits,
+      validity: null,
+    };
   }
 
   const emails = deduplicateEmails(opp.empresa_email, opp.email_usuario_admin);
   if (emails.length > 0) {
-    return { type: 'email', value: emails[0].value };
+    return { type: 'email', value: emails[0].value, validity: null };
+  }
+
+  if (phones.length > 0) {
+    return {
+      type: 'phone',
+      value: phones[0].value,
+      digits: phones[0].digits,
+      validity: 'invalid',
+    };
   }
 
   return null;
