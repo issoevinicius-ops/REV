@@ -141,6 +141,7 @@ export function createProspectsModule({
               tickets: tickets.map((t) => ({
                 id: t.id,
                 ticket_number: t.ticket_number,
+                ticket_url: t.ticket_url,
                 status: t.status,
               })),
             }
@@ -340,9 +341,13 @@ export function createProspectsModule({
       const normalizedNeedle = text.replace(/^#+/, '');
       const matchTicket = opp.tickets.some((t) => {
         const num = String(t?.ticket_number || '').toLowerCase();
-        if (!num) return false;
-        if (normalizedNeedle && num.includes(normalizedNeedle)) return true;
-        if (digits && digits.length >= 2 && num.includes(digits)) return true;
+        const url = String(t?.ticket_url || '').toLowerCase();
+        if (normalizedNeedle && (num.includes(normalizedNeedle) || url.includes(normalizedNeedle))) {
+          return true;
+        }
+        if (digits && digits.length >= 2 && (num.includes(digits) || url.includes(digits))) {
+          return true;
+        }
         return false;
       });
       if (matchTicket) return true;

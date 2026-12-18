@@ -136,11 +136,11 @@ export function createProspectsApi(apiFetch) {
       return payload;
     },
 
-    async createTicket(prospectId, { ticket_number, note }) {
+    async createTicket(prospectId, { ticket_url, note }) {
       const res = await apiFetch(`/api/prospects/${prospectId}/tickets`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ticket_number, note }),
+        body: JSON.stringify({ ticket_url, note }),
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {

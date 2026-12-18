@@ -52,7 +52,31 @@ const EXTERNAL_LINK_ICON_SVG = `
   </svg>
 `;
 
-const BLING_TICKET_BASE_URL = 'https://www.bling.com.br/suporte.php#edit/';
+function getSafeHttpsUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return '';
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && parsed.hostname ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function getTicketDisplayLabel(ticket) {
+  const num = String(ticket?.ticket_number || '').trim();
+  if (num) return `#${num}`;
+  const url = String(ticket?.ticket_url || '').trim();
+  if (!url) return 'Ticket';
+  try {
+    const parsed = new URL(url);
+    const tail = (parsed.hash || parsed.pathname || '').split('/').filter(Boolean).pop();
+    return tail ? `#${tail}` : parsed.hostname;
+  } catch {
+    return url;
+  }
+}
 
 const EVENT_TYPE_META = {
   whatsapp: { label: 'WhatsApp', tone: 'whatsapp' },
@@ -172,7 +196,7 @@ export function createOpportunityDrawer({
   // Support tickets (Folha 2)
   const toggleTicketFormBtn = document.getElementById('opp-toggle-ticket-form-btn');
   const ticketForm = document.getElementById('opp-ticket-form');
-  const ticketNumberInput = document.getElementById('opp-ticket-number');
+  const ticketUrlInput = document.getElementById('opp-ticket-url');
   const ticketNoteInput = document.getElementById('opp-ticket-note');
   const cancelTicketBtn = document.getElementById('opp-cancel-ticket-btn');
   const saveTicketBtn = document.getElementById('opp-save-ticket-btn');
@@ -386,7 +410,7 @@ export function createOpportunityDrawer({
     ticketForm.classList.toggle('is-hidden', !show);
     toggleTicketFormBtn.setAttribute('aria-expanded', show ? 'true' : 'false');
     if (show) {
-      ticketNumberInput?.focus();
+      ticketUrlInput?.focus();
     } else {
       ticketForm.reset();
     }
@@ -409,36 +433,41 @@ export function createOpportunityDrawer({
 
     ticketsList.innerHTML = sorted
       .map((t) => {
-        const num = String(t.ticket_number || '');
+        const displayLabel = getTicketDisplayLabel(t);
+        const safeUrl = getSafeHttpsUrl(t.ticket_url);
+        const copyValue = safeUrl || displayLabel;
         const isMonitoring = t.status !== 'closed';
-        const ticketUrl = `${BLING_TICKET_BASE_URL}${encodeURIComponent(num)}`;
         const statusLabel = isMonitoring ? 'Monitorando' : 'Encerrado';
         const nextStatus = isMonitoring ? 'closed' : 'monitoring';
         const toggleTitle = isMonitoring
           ? 'Marcar monitoramento como encerrado'
           : 'Reabrir monitoramento do ticket';
 
+        const linkHtml = safeUrl
+          ? `<a
+              class="ticket-number-link"
+              href="${escapeHtml(safeUrl)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abrir ticket ${escapeHtml(displayLabel)}"
+            >
+              <span>${escapeHtml(displayLabel)}</span>
+              ${EXTERNAL_LINK_ICON_SVG}
+            </a>`
+          : `<span class="ticket-number-link">${escapeHtml(displayLabel)}</span>`;
+
         return `
           <div class="contact-row ticket-row ${isMonitoring ? '' : 'is-closed'}">
             <div class="contact-row-stack">
               <div class="ticket-row-head">
-                <a
-                  class="ticket-number-link"
-                  href="${escapeHtml(ticketUrl)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Abrir ticket #${escapeHtml(num)} no Bling"
-                >
-                  <span>#${escapeHtml(num)}</span>
-                  ${EXTERNAL_LINK_ICON_SVG}
-                </a>
+                ${linkHtml}
                 <button
                   type="button"
                   class="ticket-status-pill ${isMonitoring ? 'is-monitoring' : 'is-closed'}"
                   data-toggle-ticket-id="${t.id}"
                   data-next-status="${nextStatus}"
                   title="${escapeHtml(toggleTitle)}"
-                  aria-label="Ticket ${escapeHtml(num)}: ${statusLabel}. ${escapeHtml(toggleTitle)}"
+                  aria-label="Ticket ${escapeHtml(displayLabel)}: ${statusLabel}. ${escapeHtml(toggleTitle)}"
                 >
                   ${isMonitoring ? '<span class="ticket-status-dot" aria-hidden="true"></span>' : ''}
                   <span>${statusLabel}</span>
@@ -451,9 +480,9 @@ export function createOpportunityDrawer({
               <button
                 class="contact-action-btn"
                 type="button"
-                data-copy="${escapeHtml(num)}"
-                title="Copiar número do ticket"
-                aria-label="Copiar número do ticket ${escapeHtml(num)}"
+                data-copy="${escapeHtml(copyValue)}"
+                title="Copiar link do ticket"
+                aria-label="Copiar link do ticket ${escapeHtml(displayLabel)}"
               >
                 ${COPY_ICON_SVG}
               </button>
@@ -462,7 +491,7 @@ export function createOpportunityDrawer({
                 type="button"
                 data-delete-ticket-id="${t.id}"
                 title="Remover ticket"
-                aria-label="Remover ticket ${escapeHtml(num)}"
+                aria-label="Remover ticket ${escapeHtml(displayLabel)}"
               >
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M4.25 4.25 11.75 11.75M11.75 4.25 4.25 11.75" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
@@ -780,16 +809,16 @@ export function createOpportunityDrawer({
 
     const targetId = activeOpportunity.id;
     const sessionId = drawerSessionId;
-    const rawNumber = ticketNumberInput.value.trim().replace(/^#+/, '').trim();
-    if (!/^[0-9]{1,30}$/.test(rawNumber)) {
-      setStatus('Informe um número de ticket válido (apenas dígitos).', true);
-      ticketNumberInput.focus();
+    const safeUrl = getSafeHttpsUrl(ticketUrlInput?.value || '');
+    if (!safeUrl || safeUrl.length > 500) {
+      setStatus('Cole um link válido do ticket começando com https://.', true);
+      ticketUrlInput?.focus();
       return;
     }
 
-    if (ticketsCache.some((t) => String(t.ticket_number) === rawNumber)) {
-      setStatus('Este ticket já está vinculado a esta prospecção.', true);
-      ticketNumberInput.focus();
+    if (ticketsCache.some((t) => getSafeHttpsUrl(t.ticket_url) === safeUrl)) {
+      setStatus('Este link de ticket já está vinculado a esta prospecção.', true);
+      ticketUrlInput?.focus();
       return;
     }
 
@@ -800,7 +829,7 @@ export function createOpportunityDrawer({
 
     try {
       const ticket = await api.createTicket(targetId, {
-        ticket_number: rawNumber,
+        ticket_url: safeUrl,
         note: ticketNoteInput.value.trim() || null,
       });
 
@@ -812,7 +841,7 @@ export function createOpportunityDrawer({
       renderTickets();
       toggleTicketForm(false);
       onTicketsChanged?.(targetId, ticketsCache);
-      setStatus(`Ticket #${rawNumber} adicionado ao monitoramento.`);
+      setStatus(`Ticket ${getTicketDisplayLabel(ticket)} adicionado ao monitoramento.`);
       refreshDetails(targetId);
     } catch (err) {
       if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) return;
@@ -954,8 +983,8 @@ export function createOpportunityDrawer({
         onTicketsChanged?.(targetId, ticketsCache);
         setStatus(
           nextStatus === 'closed'
-            ? `Ticket #${updated.ticket_number} marcado como encerrado.`
-            : `Monitoramento do ticket #${updated.ticket_number} reaberto.`
+            ? `Ticket ${getTicketDisplayLabel(updated)} marcado como encerrado.`
+            : `Monitoramento do ticket ${getTicketDisplayLabel(updated)} reaberto.`
         );
         refreshDetails(targetId);
       } catch (err) {

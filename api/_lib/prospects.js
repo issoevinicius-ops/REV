@@ -51,6 +51,7 @@ export const TICKET_SELECT = [
   'id',
   'prospect_id',
   'ticket_number',
+  'ticket_url',
   'status',
   'note',
   'created_by_user_id',
@@ -60,7 +61,7 @@ export const TICKET_SELECT = [
   'updated_at',
 ].join(',');
 
-export const TICKET_LIST_SELECT = 'id,ticket_number,status';
+export const TICKET_LIST_SELECT = 'id,ticket_number,ticket_url,status';
 
 export const PHONE_VERIFICATION_SELECT = [
   'id',

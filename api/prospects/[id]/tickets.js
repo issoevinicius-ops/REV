@@ -9,12 +9,33 @@ import {
   TICKET_SELECT,
 } from '../../_lib/prospects.js';
 
-const TICKET_DIGITS_REGEX = /^[0-9]{1,30}$/;
 const VALID_STATUSES = new Set(['monitoring', 'closed']);
 
-function normalizeTicketNumber(raw) {
-  if (typeof raw !== 'string' && typeof raw !== 'number') return '';
-  return String(raw).trim().replace(/^#+/, '').trim();
+function parseTicketUrl(raw) {
+  if (typeof raw !== 'string') return { error: 'Informe um link válido do ticket (https://...).' };
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500 || /\s/.test(trimmed)) {
+    return { error: 'Informe um link válido do ticket (até 500 caracteres, sem espaços).' };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { error: 'Link do ticket inválido. Cole a URL completa começando com https://.' };
+  }
+  if (parsed.protocol !== 'https:' || !parsed.hostname) {
+    return { error: 'O link do ticket deve começar com https://.' };
+  }
+
+  const normalizedUrl = parsed.href;
+  const targetSegment = (parsed.hash || parsed.pathname || '')
+    .split('/')
+    .filter(Boolean)
+    .pop();
+  const numericMatch = targetSegment ? targetSegment.match(/([0-9]{1,30})$/) : null;
+  const derivedNumber = numericMatch ? numericMatch[1] : null;
+
+  return { url: normalizedUrl, derivedNumber };
 }
 
 function normalizeOptionalNote(value) {
@@ -74,12 +95,12 @@ export default {
 
       if (method === 'POST') {
         const body = await request.json().catch(() => null);
-        const ticketNumber = normalizeTicketNumber(body?.ticket_number);
+        const urlCheck = parseTicketUrl(body?.ticket_url);
 
-        if (!TICKET_DIGITS_REGEX.test(ticketNumber)) {
+        if (urlCheck.error) {
           metric('prospects.operations', 1, { operation, outcome: 'validation_error' });
           return Response.json(
-            { error: 'Informe um número de ticket válido (apenas dígitos, até 30 números).' },
+            { error: urlCheck.error },
             { status: 400, headers: NO_STORE }
           );
         }
@@ -95,7 +116,8 @@ export default {
 
         const insertPayload = {
           prospect_id: prospectId,
-          ticket_number: ticketNumber,
+          ticket_url: urlCheck.url,
+          ticket_number: urlCheck.derivedNumber,
           status: 'monitoring',
           note: noteCheck.value,
           created_by_user_id: currentUser.id,
@@ -119,7 +141,7 @@ export default {
           if (errBody?.code === '23505') {
             metric('prospects.operations', 1, { operation, outcome: 'conflict' });
             return Response.json(
-              { error: 'Este ticket já está vinculado a esta prospecção.' },
+              { error: 'Este link de ticket já está vinculado a esta prospecção.' },
               { status: 409, headers: NO_STORE }
             );
           }
