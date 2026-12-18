@@ -728,7 +728,7 @@ export function createOpportunityDrawer({
     drawerSessionId += 1;
     activeOpportunity = opp;
     extraContactsCache = [];
-    ticketsCache = [];
+    ticketsCache = Array.isArray(opp.tickets) ? opp.tickets : [];
     phoneVerificationsCache = Array.isArray(opp.phone_verifications)
       ? opp.phone_verifications
       : [];
@@ -922,7 +922,6 @@ export function createOpportunityDrawer({
             ? 'Telefone marcado como inválido.'
             : 'Verificação do telefone removida.'
       );
-      refreshDetails(targetId);
     } catch (err) {
       if (sessionId !== drawerSessionId || activeOpportunity?.id !== targetId) return;
       if (triggerBtn) triggerBtn.disabled = false;
