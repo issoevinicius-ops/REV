@@ -20,6 +20,7 @@ export const PROSPECT_SELECT = [
   'owner_user_id',
   'created_by_user_id',
   'source_row_number',
+  'origin',
   'created_at',
   'updated_at',
 ].join(',');

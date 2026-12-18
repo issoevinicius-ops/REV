@@ -681,11 +681,13 @@ export function createOpportunityDrawer({
     const createdByName = opp.created_by
       ? `${opp.created_by.first_name || ''} ${opp.created_by.last_name || ''}`.trim()
       : '';
+    const originPrefix =
+      opp.origin === 'queue' ? 'Puxada da lista' : 'Adicionada da base';
     originEl.textContent = createdByName
-      ? `Adicionada em ${importedDate} por ${createdByName}`
+      ? `${originPrefix} em ${importedDate} por ${createdByName}`
       : importedDate
-        ? `Adicionada em ${importedDate}`
-        : '';
+        ? `${originPrefix} em ${importedDate}`
+        : originPrefix;
 
     populateOwnerSelect(opp.owner_user_id);
   }

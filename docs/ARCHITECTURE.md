@@ -109,7 +109,7 @@ Definida em [`20261213170731_create_users_table.sql`](../supabase/migrations/202
 Definida inicialmente em [`20261214194330_create_opportunities_table.sql`](../supabase/migrations/20261214194330_create_opportunities_table.sql) e renomeada em [`20261216165301_rename_opportunities_to_prospects.sql`](../supabase/migrations/20261216165301_rename_opportunities_to_prospects.sql):
 - **Sem carga da base completa** (armazena apenas empresas puxadas pelo usuário) e **sem coluna de estágio/funil**.
 - **Unicidade estrita por `empresa_id_digits`** (`UNIQUE`), permitindo múltiplos IDs sob um mesmo CNPJ.
-- Snapshot das 12 colunas originais + `notes` (`<= 4000`), `owner_user_id`, `created_by_user_id`, `source_row_number`, `created_at` e `updated_at` (trigger `private.set_updated_at()`).
+- Snapshot das 12 colunas originais + `origin` (`'queue'` | `'catalog'`), `notes` (`<= 4000`), `owner_user_id`, `created_by_user_id`, `source_row_number`, `created_at` e `updated_at` (trigger `private.set_updated_at()`).
 - **RLS Zero-Trust:** `anon` e `PUBLIC` revogados; `authenticated` limitado a `SELECT`, `INSERT` e `UPDATE` validados por `(select private.has_module_access('prospects'))`.
 
 ### Tabelas `public.prospect_contacts` & `public.prospect_interactions`

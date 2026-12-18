@@ -147,6 +147,7 @@ export default {
           lojas_utilizadas: matchedCompany.lojas_utilizadas,
           plataformas_logisticas_utilizadas: matchedCompany.plataformas_logisticas_utilizadas,
           source_row_number: matchedCompany.source_row_number,
+          origin: 'catalog',
           notes: notesCheck.provided ? notesCheck.value : '',
           owner_user_id: ownerCheck.provided ? ownerCheck.value : currentUser.id,
           created_by_user_id: currentUser.id,
