@@ -93,7 +93,14 @@ export default {
         }
 
         const rawBody = await request.text().catch(() => '');
-        if (!rawBody || Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
+        if (!rawBody) {
+          metric('catalog.import', 1, { outcome: 'validation_error' });
+          return Response.json(
+            { error: 'Corpo da requisição vazio.' },
+            { status: 400, headers: NO_STORE }
+          );
+        }
+        if (Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
           metric('catalog.import', 1, { outcome: 'payload_too_large' });
           return Response.json(
             { error: 'Lote excede o limite máximo permitido (2,5 MB).' },
@@ -110,6 +117,15 @@ export default {
 
         const action = typeof body?.action === 'string' ? body.action.trim() : '';
         const sessionId = typeof body?.session_id === 'string' ? body.session_id.trim() : '';
+        const ALLOWED_ACTIONS = new Set(['', 'stage', 'finalize', 'cancel']);
+
+        if (!ALLOWED_ACTIONS.has(action)) {
+          metric('catalog.import', 1, { outcome: 'validation_error' });
+          return Response.json(
+            { error: 'Ação de importação inválida.' },
+            { status: 400, headers: NO_STORE }
+          );
+        }
 
         if (action === 'finalize') {
           const result = await finalizeCatalogImport({

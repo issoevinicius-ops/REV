@@ -173,6 +173,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     let batch = [];
     let cancelled = false;
     let failed = false;
+    let isFinalizing = false;
 
     const updateProgressUI = () => {
       const pct =
@@ -235,6 +236,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
           throw new Error('Nenhuma empresa válida encontrada no arquivo CSV.');
         }
 
+        isFinalizing = true;
         cancelBtn.disabled = true;
         progressLabelEl.textContent = 'Substituindo base de empresas…';
         batchDetailEl.textContent = 'Aplicando troca atômica no banco…';
@@ -254,7 +256,11 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
         cancelled = true;
       } else {
         failed = true;
-        showError(err.message || 'Falha ao enviar lote para a base de empresas.');
+        const friendlyMsg =
+          err.name === 'TimeoutError'
+            ? 'A substituição final demorou mais que o esperado. Verifique a contagem da base antes de tentar novamente.'
+            : err.message || 'Falha ao enviar lote para a base de empresas.';
+        showError(friendlyMsg);
       }
     } finally {
       cancelBtn.disabled = false;
@@ -263,7 +269,7 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     }
 
-    if ((cancelled || failed || abortedByReset) && batchNumber > 0) {
+    if ((cancelled || failed || abortedByReset) && batchNumber > 0 && !isFinalizing) {
       cancelStagingSession(sessionId);
     }
 
@@ -275,7 +281,11 @@ export function createCompaniesImportModule({ apiFetch, onCompaniesUpdated }) {
     resultTitleEl.textContent = cancelled
       ? 'Importação cancelada — base anterior mantida'
       : failed
-        ? `Importação interrompida no lote ${batchNumber} — base anterior mantida`
+        ? isFinalizing
+          ? 'Falha ou tempo esgotado na troca final — verifique a contagem da base'
+          : batchNumber === 0
+            ? 'Importação não iniciada — base anterior mantida'
+            : `Importação interrompida no lote ${batchNumber} — base anterior mantida`
         : 'Base substituída com sucesso';
     resUpsertedEl.textContent = formatNumber(totalStaged);
     resDedupEl.textContent = formatNumber(totalDedup);

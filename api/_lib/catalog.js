@@ -334,35 +334,49 @@ export async function finalizeCatalogImport({ supabaseUrl, sessionId }) {
     };
   }
 
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/rpc/finalize_company_catalog_import`,
-    {
-      method: 'POST',
-      headers: buildServiceHeaders(secretKey, {
-        'Content-Type': 'application/json',
-      }),
-      body: JSON.stringify({ p_session_id: sessionId.trim().toLowerCase() }),
-      signal: AbortSignal.timeout(45_000),
-    }
-  );
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/rpc/finalize_company_catalog_import`,
+      {
+        method: 'POST',
+        headers: buildServiceHeaders(secretKey, {
+          'Content-Type': 'application/json',
+        }),
+        body: JSON.stringify({ p_session_id: sessionId.trim().toLowerCase() }),
+        signal: AbortSignal.timeout(45_000),
+      }
+    );
 
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: 502,
+        outcome: 'upstream_error',
+        error: 'Não foi possível concluir a substituição da base de empresas.',
+      };
+    }
+
+    const totalReplaced = await res.json().catch(() => 0);
+    return {
+      ok: true,
+      replaced: Number(totalReplaced || 0),
+    };
+  } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+      return {
+        ok: false,
+        status: 504,
+        outcome: 'timeout',
+        error: 'A substituição da base excedeu o tempo limite. Verifique a contagem antes de tentar novamente.',
+      };
+    }
     return {
       ok: false,
       status: 502,
       outcome: 'upstream_error',
-      error:
-        errBody?.message ||
-        'Não foi possível concluir a substituição da base de empresas.',
+      error: 'Não foi possível concluir a substituição da base de empresas.',
     };
   }
-
-  const totalReplaced = await res.json().catch(() => 0);
-  return {
-    ok: true,
-    replaced: Number(totalReplaced || 0),
-  };
 }
 
 export async function cancelCatalogImport({ supabaseUrl, sessionId }) {
